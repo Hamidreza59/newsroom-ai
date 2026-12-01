@@ -41,6 +41,7 @@ Built as independently deployable microservices in one monorepo.
 - [Quick start](#quick-start)
 - [Configuration](#configuration)
 - [Outputs](#outputs)
+- [Deployment (cheap launch)](#deployment-cheap-launch)
 - [Project structure](#project-structure)
 - [Development](#development)
 - [Responsible publishing](#responsible-publishing)
@@ -356,7 +357,8 @@ make episode    # today's real show: live data, Ollama, Kokoro, rendered video
 Other targets: `make mcp-http` (MCP server over HTTP on 8765), `make api` (website API on 8000),
 `make site-data` (offline sample episodes and weekly features for frontend development),
 `make render`, `make studio`
-(live preview), `make test` (pytest, ruff, studio typecheck) and `make contracts` (regenerate
+(live preview), `make infra-synth` / `make infra-test` / `make infra-deploy` (AWS stack),
+`make publish-remote` (upload an episode to S3), `make test` (pytest, ruff, studio typecheck) and `make contracts` (regenerate
 the schema and TypeScript types).
 
 Open the result:
@@ -435,12 +437,53 @@ Each run writes to `out/<YYYY-MM-DD>/`:
 
 ---
 
+## Deployment (cheap launch)
+
+A single Graviton EC2 instance runs the site with Docker Compose behind a Cloudflare Tunnel, so
+there is no load balancer, NAT gateway or open inbound port. Published content lives in a private
+S3 bucket that the instance syncs every 10 minutes; the daily pipeline runs on your own computer
+and uploads with `make publish-remote`. The infrastructure is an AWS CDK app in [`infra/`](infra/).
+
+```mermaid
+flowchart LR
+    B[Browser] --> CF["Cloudflare<br/>DNS · HTTPS · CDN"]
+    CF --> TUN[Cloudflare Tunnel]
+    subgraph EC2["EC2 t4g.micro · Docker Compose · no inbound rules"]
+        CD[cloudflared] --> W["web :3000"]
+        CD --> A["api :8000"]
+        A --> M["mcp :8765"]
+        A -. read-only .-> OUT[("/srv/newsroom/out")]
+    end
+    TUN --> CD
+    S3[("S3 content bucket")] -- "sync every 10 min" --> OUT
+    PC["Your computer<br/>daily pipeline"] -- "make publish-remote" --> S3
+    GH[GitHub Actions] -- "arm64 images" --> ECR[(ECR)]
+    GH -- "SSM run command" --> EC2
+    ECR --> EC2
+```
+
+| Item | Approx. monthly |
+|---|---|
+| `t4g.micro` on-demand | $6 |
+| 20 GB gp3 volume | $1.6 |
+| Public IPv4 address | $3.6 |
+| S3, ECR, transfer | < $1 |
+| Cloudflare free plan | $0 |
+| **Total** | **~$11-12** |
+
+Estimates only; check the AWS pricing calculator. A budget alert is created at $20/month.
+
+- [`infra/README.md`](infra/README.md): what the stack creates, prerequisites, deploy commands, SSM and GitHub variables, teardown.
+- [`deploy/README.md`](deploy/README.md): production compose file and the Cloudflare setup steps.
+
+---
+
 ## Project structure
 
 ```
 newsroom-ai/
 ├── pyproject.toml                 uv workspace root, pytest and ruff config
-├── package.json                   npm workspaces (brand, studio, web) with one package-lock.json
+├── package.json                   npm workspaces (brand, studio, web, infra) with one package-lock.json
 ├── packages/
 │   ├── newsroom-core/             shared Pydantic models, settings, HTTP helpers
 │   ├── brand/                     @newsroom/brand: tokens, formatters, Logo (shared by web and studio)
@@ -463,9 +506,11 @@ newsroom-ai/
 │       ├── src/contract.ts        generated from packages/contracts (do not edit)
 │       ├── src/scenes/            cold open · intro · market · explainer · news · quiz · outro
 │       └── src/components/        Newsroom set + camera, Presenter, wardrobe, AlertCard, charts, ticker
+├── infra/                         AWS CDK (TypeScript): VPC, EC2, ECR, S3, Budgets, GitHub OIDC
+├── deploy/                        compose.prod.yml and the Cloudflare setup guide
 ├── tests/                         integration (offline end to end) and contract tests
 ├── scripts/gen_contracts.py       regenerate the JSON Schema
-├── .github/workflows/             python.yml · studio.yml · web.yml
+├── .github/workflows/             python.yml · studio.yml · web.yml · deploy.yml
 ├── docs/AGENTIC_PRINCIPLES.md     principle → implementation map
 ├── docs/images/                   README screenshots
 ├── Makefile

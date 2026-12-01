@@ -4,6 +4,7 @@
   "workspaces": [
     "packages/brand",
     "services/studio",
-    "services/web"
+    "services/web",
+    "infra"
   ]
 }

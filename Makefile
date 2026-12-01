@@ -4,7 +4,7 @@ OUT ?= $(CURDIR)/out
 SITE_DAYS ?= $(shell python3 -c "from datetime import date, timedelta as t; print(*[(date.today() - t(n)).isoformat() for n in (3, 2, 1)])")
 SITE_WEEKS ?= $(shell python3 -c "from datetime import date, timedelta as t; print(*[(date.today() - t(weeks=n)).strftime('%G-W%V') for n in (1, 0)])")
 
-.PHONY: setup demo episode mcp-http api site-data render studio web site test contracts
+.PHONY: setup demo episode mcp-http api site-data render studio web site test contracts infra-synth infra-test infra-deploy publish-remote
 
 setup:
 	uv sync --native-tls --all-packages
@@ -66,3 +66,19 @@ contracts:
 	$(UV) python scripts/gen_contracts.py
 	npm run gen:types -w newsroom-studio
 	npm run gen:types -w @newsroom/web
+
+AWS_PROFILE_FLAG = $(if $(AWS_PROFILE),--profile $(AWS_PROFILE))
+
+infra-synth:
+	npm run synth -w newsroom-infra
+
+infra-test:
+	npm run test -w newsroom-infra
+
+infra-deploy:
+	cd infra && npx cdk deploy -c budgetEmail=$(BUDGET_EMAIL)
+
+publish-remote:
+	@test -n "$(BUCKET)" || { echo "usage: make publish-remote DATE=YYYY-MM-DD BUCKET=<content bucket>"; exit 1; }
+	aws s3 sync out/$(DATE) s3://$(BUCKET)/out/$(DATE) --exclude "*.wav" --exclude "*.mp4" $(AWS_PROFILE_FLAG)
+	aws s3 sync out/web s3://$(BUCKET)/out/web $(AWS_PROFILE_FLAG)

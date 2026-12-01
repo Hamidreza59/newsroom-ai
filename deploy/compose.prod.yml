@@ -1,0 +1,80 @@
+name: newsroom
+
+x-defaults: &defaults
+  restart: unless-stopped
+  networks: [internal]
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  web:
+    <<: *defaults
+    image: ${ECR_REGISTRY}/newsroom/web:${IMAGE_TAG:-latest}
+    mem_limit: 384m
+    environment:
+      API_URL: http://api:8000
+      NODE_OPTIONS: --max-old-space-size=256
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  api:
+    <<: *defaults
+    image: ${ECR_REGISTRY}/newsroom/api:${IMAGE_TAG:-latest}
+    mem_limit: 192m
+    environment:
+      MCP_URL: http://mcp:8765/mcp
+      OUT_DIR: /srv/newsroom/out
+      DATA_DIR: /data
+      WEB_ORIGIN: https://aeqora.ai
+      NEWSROOM_OFFLINE: "0"
+    volumes:
+      - /srv/newsroom/out:/srv/newsroom/out:ro
+      - api-data:/data
+    depends_on:
+      mcp: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  mcp:
+    <<: *defaults
+    image: ${ECR_REGISTRY}/newsroom/mcp:${IMAGE_TAG:-latest}
+    mem_limit: 256m
+    environment:
+      DATA_DIR: /data
+    volumes:
+      - mcp-data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8765), 3).close()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  cloudflared:
+    <<: *defaults
+    image: cloudflare/cloudflared:${CLOUDFLARED_TAG:-latest}
+    mem_limit: 64m
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?set CLOUDFLARE_TUNNEL_TOKEN in the SSM env parameter}
+    depends_on:
+      web: { condition: service_started }
+      api: { condition: service_started }
+
+networks:
+  internal:
+
+volumes:
+  api-data:
+  mcp-data:

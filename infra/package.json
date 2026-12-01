@@ -1,0 +1,23 @@
+{
+  "name": "newsroom-infra",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AWS CDK stack for the cheap launch of newsroom-ai",
+  "scripts": {
+    "synth": "cdk synth -c budgetEmail=${BUDGET_EMAIL:-you@example.com} --quiet",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "cdk": "cdk"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "2.276.0",
+    "constructs": "10.8.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "aws-cdk": "2.1148.1",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vitest": "4.1.12"
+  }
+}

@@ -13,6 +13,7 @@ export interface NewsroomLaunchStackProps extends cdk.StackProps {
   budgetEmail: string;
   monthlyBudgetUsd: number;
   githubRepo: string;
+  githubSubPrefix: string;
   githubBranch: string;
   domain: string;
   createOidcProvider: boolean;
@@ -165,7 +166,7 @@ export class NewsroomLaunchStack extends cdk.Stack {
         {
           StringEquals: {
             [`${OIDC_HOST}:aud`]: "sts.amazonaws.com",
-            [`${OIDC_HOST}:sub`]: `repo:${props.githubRepo}:ref:refs/heads/${props.githubBranch}`,
+            [`${OIDC_HOST}:sub`]: `${props.githubSubPrefix}:ref:refs/heads/${props.githubBranch}`,
           },
         },
         "sts:AssumeRoleWithWebIdentity",

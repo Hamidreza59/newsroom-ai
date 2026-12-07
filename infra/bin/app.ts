@@ -15,6 +15,7 @@ new NewsroomLaunchStack(app, "NewsroomLaunchStack", {
   budgetEmail,
   monthlyBudgetUsd: Number(ctx("monthlyBudgetUsd") ?? 20),
   githubRepo: ctx("githubRepo") ?? "Hamidreza59/newsroom-ai",
+  githubSubPrefix: ctx("githubSubPrefix") ?? "repo:Hamidreza59@8699424/newsroom-ai@1470544678",
   githubBranch: ctx("githubBranch") ?? "main",
   domain: ctx("domain") ?? "aeqora.ai",
   createOidcProvider: String(ctx("createOidcProvider") ?? "true") !== "false",

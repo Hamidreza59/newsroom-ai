@@ -9,6 +9,7 @@ const defaults: NewsroomLaunchStackProps = {
   budgetEmail: "test@example.com",
   monthlyBudgetUsd: 20,
   githubRepo: "Hamidreza59/newsroom-ai",
+  githubSubPrefix: "repo:Hamidreza59@8699424/newsroom-ai@1470544678",
   githubBranch: "main",
   domain: "aeqora.ai",
   createOidcProvider: true,
@@ -127,7 +128,7 @@ describe("NewsroomLaunchStack", () => {
     });
   });
 
-  it("pins the deploy role trust to the repo and branch", () => {
+  it("pins the deploy role trust to the OIDC subject and branch", () => {
     template.hasResourceProperties("AWS::IAM::Role", {
       AssumeRolePolicyDocument: {
         Statement: [
@@ -136,7 +137,7 @@ describe("NewsroomLaunchStack", () => {
             Condition: {
               StringEquals: {
                 "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-                "token.actions.githubusercontent.com:sub": "repo:Hamidreza59/newsroom-ai:ref:refs/heads/main",
+                "token.actions.githubusercontent.com:sub": "repo:Hamidreza59@8699424/newsroom-ai@1470544678:ref:refs/heads/main",
               },
             },
           }),

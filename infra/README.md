@@ -17,7 +17,7 @@ Browser -> Cloudflare (DNS, TLS, CDN) -> Cloudflare Tunnel -> EC2 (web, api, mcp
 | ECR | `newsroom/web`, `newsroom/api`, `newsroom/mcp`; scan on push, keep last 10 images, retained on delete |
 | S3 content bucket | Private, SSE-S3, versioned, noncurrent versions expire after 30 days, TLS only, retained on delete |
 | AWS Budgets | Monthly cost budget, email at 80% actual and 100% forecasted |
-| GitHub OIDC | Provider (optional) and a deploy role that only `repo:<githubRepo>:ref:refs/heads/<githubBranch>` can assume |
+| GitHub OIDC | Provider (optional) and a deploy role that only `<githubSubPrefix>:ref:refs/heads/<githubBranch>` can assume |
 
 The deploy role can push to the three ECR repos, write `deploy/*` in the bucket, and run `AWS-RunShellScript` on this one instance.
 
@@ -44,6 +44,7 @@ Pass with `-c key=value` (or set in `cdk.json` context).
 | `instanceType` | `t4g.micro` | Must be Graviton (arm64) |
 | `monthlyBudgetUsd` | `20` | Monthly cost budget in USD |
 | `githubRepo` | `Hamidreza59/newsroom-ai` | Repo allowed to assume the deploy role |
+| `githubSubPrefix` | `repo:Hamidreza59@8699424/newsroom-ai@1470544678` | OIDC `sub` prefix; `gh api repos/<owner>/<repo>/actions/oidc/customization/sub` shows it |
 | `githubBranch` | `main` | Branch allowed to assume the deploy role |
 | `domain` | `aeqora.ai` | Emitted as an output (the Cloudflare side is managed by hand) |
 | `region` | `us-east-1` | Deployment region |
@@ -70,7 +71,7 @@ make infra-deploy BUDGET_EMAIL=you@example.com
 # cd infra && npx cdk deploy -c budgetEmail=you@example.com -c createOidcProvider=false
 ```
 
-Confirm the budget subscription email AWS sends. The stack outputs the instance id, bucket name, ECR repository URIs and deploy role ARN.
+Budget alerts go straight to the configured email address (no subscription confirmation needed). The stack outputs the instance id, bucket name, ECR repository URIs and deploy role ARN.
 
 ### Create the SSM env parameter
 

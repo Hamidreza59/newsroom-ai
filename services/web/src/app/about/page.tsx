@@ -14,7 +14,7 @@ export default function AboutPage() {
       <PageHeader title="About" eyebrow={siteConfig.showName} />
       <div className="card max-w-2xl space-y-4 p-6 text-sm leading-relaxed sm:p-8">
         <p>
-          {siteConfig.showName} is a short daily show on markets, AI and tech news. {siteConfig.tagline}.
+          {siteConfig.showName} explains the day&apos;s markets, AI, tech and biotech news in a few minutes, every day.
         </p>
         <p>{siteConfig.showName} is produced by {siteConfig.company}.</p>
         <p>

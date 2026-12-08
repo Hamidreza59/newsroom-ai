@@ -1,5 +1,8 @@
 export const siteConfig = {
   name: "Newsroom",
+  showName: "Bits & Bulls",
+  company: "Aeqora LLC",
+  contactEmail: "hello@aeqora.ai",
   tagline: "Markets, AI, tech & biotech — explained daily",
   description:
     "Daily markets, AI, tech and biotech news, an AI-produced video show and weekly explainers.",
@@ -19,7 +22,7 @@ export const siteConfig = {
     { label: "LinkedIn", href: "#" },
   ],
   footerLinks: [
-    { label: "About", href: "#" },
+    { label: "About", href: "/about" },
     { label: "Methodology", href: "#" },
     { label: "Contact", href: "#" },
   ],

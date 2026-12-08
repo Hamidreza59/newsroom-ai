@@ -50,6 +50,7 @@ def episode(tmp_path):
     d.mkdir()
     (d / "video.mp4").write_bytes(b"v")
     (d / "thumbnail.png").write_bytes(b"t")
+    (d / "guardrails.json").write_text(json.dumps({"needs_review": False}))
     (d / "youtube.json").write_text(json.dumps(
         {"title": "Big day <b>", "description": "Chapters\n0:00 Intro", "tags": ["ai", "news"]}))
     return d
@@ -89,6 +90,24 @@ def test_review_forces_private(episode, caplog):
     plan, result = run(episode, FakeYouTube(), {"YOUTUBE_PRIVACY": "public"})
     assert plan.forced_private and result.privacy == "private"
     assert "needs human review" in caplog.text
+
+
+def test_missing_guardrails_forces_private(episode, caplog):
+    (episode / "guardrails.json").unlink()
+    plan = uploader.build_plan(episode, {"YOUTUBE_PRIVACY": "public"})
+    assert plan.privacy == "private" and plan.forced_private
+    assert "guardrails.json flagged or missing" in caplog.text
+
+
+def test_synthetic_media_flag(episode):
+    for raw, expected in (("false", False), ("0", False), ("true", True), ("1", True)):
+        yt = FakeYouTube()
+        plan = uploader.build_plan(episode, {"YOUTUBE_SYNTHETIC_MEDIA": raw})
+        (episode / "youtube_result.json").unlink(missing_ok=True)
+        uploader.run_upload(plan, youtube=yt, sleep=lambda _: None)
+        assert yt.inserts[0]["status"]["containsSyntheticMedia"] is expected
+    with pytest.raises(uploader.UploadError, match="YOUTUBE_SYNTHETIC_MEDIA"):
+        uploader.build_plan(episode, {"YOUTUBE_SYNTHETIC_MEDIA": "maybe"})
 
 
 def test_clean_guardrails_keeps_requested_privacy(episode):

@@ -52,6 +52,7 @@ class Plan:
     privacy: str
     forced_private: bool
     category_id: str
+    synthetic: bool
     video: VideoSpec
     short: VideoSpec | None
 
@@ -95,9 +96,18 @@ def short_title(title: str) -> str:
 def needs_review(episode_dir: Path) -> bool:
     path = episode_dir / "guardrails.json"
     if not path.exists():
-        log.warning("%s not found; assuming no review is required", path)
-        return False
+        log.warning("%s not found; treating the episode as needing review", path)
+        return True
     return bool(_read_json(path).get("needs_review"))
+
+
+def _synthetic(env) -> bool:
+    raw = env.get("YOUTUBE_SYNTHETIC_MEDIA", "true").strip().lower() or "true"
+    if raw in ("true", "1"):
+        return True
+    if raw in ("false", "0"):
+        return False
+    raise UploadError(f"YOUTUBE_SYNTHETIC_MEDIA must be true/false/1/0; got {raw!r}")
 
 
 def build_plan(episode_dir: Path, env: dict[str, str] | None = None) -> Plan:
@@ -113,8 +123,8 @@ def build_plan(episode_dir: Path, env: dict[str, str] | None = None) -> Plan:
         raise UploadError(f"YOUTUBE_PRIVACY must be one of {', '.join(PRIVACIES)}; got {privacy!r}")
     forced = False
     if needs_review(episode_dir) and privacy != "private":
-        log.warning("guardrails.json says this episode needs human review; forcing privacy "
-                    "private (requested %s)", privacy)
+        log.warning("episode needs human review (guardrails.json flagged or missing); forcing "
+                    "privacy private (requested %s)", privacy)
         privacy, forced = "private", True
 
     meta = _read_json(episode_dir / "youtube.json")
@@ -138,7 +148,7 @@ def build_plan(episode_dir: Path, env: dict[str, str] | None = None) -> Plan:
         else:
             log.warning("short.mp4 present but short.json missing; skipping the Short")
     return Plan(episode_dir, privacy, forced, env.get("YOUTUBE_CATEGORY_ID", DEFAULT_CATEGORY),
-                video, short)
+                _synthetic(env), video, short)
 
 
 def credentials_from_env(env: dict[str, str] | None = None) -> Credentials:
@@ -176,13 +186,13 @@ def _resumable_insert(request, sleep: Callable[[float], None]) -> dict:
     return response
 
 
-def _upload_video(youtube, spec: VideoSpec, privacy: str, category_id: str,
+def _upload_video(youtube, spec: VideoSpec, privacy: str, category_id: str, synthetic: bool,
                   sleep: Callable[[float], None]) -> str:
     body = {
         "snippet": {"title": spec.title, "description": spec.description, "tags": spec.tags,
                     "categoryId": category_id},
         "status": {"privacyStatus": privacy, "selfDeclaredMadeForKids": False,
-                   "containsSyntheticMedia": True},
+                   "containsSyntheticMedia": synthetic},
     }
     media = MediaFileUpload(str(spec.path), mimetype="video/mp4", chunksize=CHUNK_BYTES,
                             resumable=True)
@@ -213,7 +223,7 @@ def describe(plan: Plan) -> str:
     lines = [f"episode: {plan.episode_dir}", f"privacy: {plan.privacy}"
              + (" (forced: episode needs human review)" if plan.forced_private else ""),
              f"category: {plan.category_id}", "selfDeclaredMadeForKids: false",
-             "containsSyntheticMedia: true"]
+             f"containsSyntheticMedia: {str(plan.synthetic).lower()}"]
     for label, spec in (("video", plan.video), ("short", plan.short)):
         if spec:
             lines += [f"{label}: {spec.path.name}", f"  title: {spec.title}",
@@ -240,7 +250,7 @@ def run_upload(plan: Plan, youtube=None, sleep: Callable[[float], None] = time.s
         result = existing
         log.info("video already uploaded (%s); uploading the Short only", result.url)
     else:
-        video_id = _upload_video(youtube, plan.video, plan.privacy, plan.category_id, sleep)
+        video_id = _upload_video(youtube, plan.video, plan.privacy, plan.category_id, plan.synthetic, sleep)
         thumb = bool(plan.video.thumbnail) and _set_thumbnail(youtube, video_id, plan.video.thumbnail)
         result = YouTubeResult(
             video_id=video_id, url=_watch_url(video_id), privacy=plan.privacy,
@@ -249,7 +259,7 @@ def run_upload(plan: Plan, youtube=None, sleep: Callable[[float], None] = time.s
         log.info("uploaded %s (%s)", result.url, plan.privacy)
 
     if plan.short:
-        short_id = _upload_video(youtube, plan.short, plan.privacy, plan.category_id, sleep)
+        short_id = _upload_video(youtube, plan.short, plan.privacy, plan.category_id, plan.synthetic, sleep)
         result = result.model_copy(update={"short_id": short_id, "short_url": _watch_url(short_id)})
         _write_result(plan.episode_dir, result)
         log.info("uploaded Short %s", result.short_url)

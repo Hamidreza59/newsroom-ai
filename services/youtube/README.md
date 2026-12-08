@@ -16,8 +16,12 @@ Reads from `<episode-dir>`: `youtube.json` (title, description incl. chapters, t
    `client_secret.json` outside the repo (it is gitignored here anyway).
 4. Run `uv run --native-tls newsroom-youtube auth --client-secrets ~/client_secret.json`, sign in as
    the channel owner and approve. The refresh token is printed (never written to disk).
-5. Store `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET` and `YOUTUBE_REFRESH_TOKEN` as SecureString
-   parameters in AWS SSM Parameter Store; the task definition injects them as env vars.
+5. AWS console (us-east-1) -> Systems Manager -> Parameter Store -> Create parameter. Standard
+   tier, type SecureString, default KMS key, one parameter per name:
+   `/newsroom/youtube/client_id`, `/newsroom/youtube/client_secret`,
+   `/newsroom/youtube/refresh_token` (CloudShell works as an alternative to the console). The
+   pipeline injects them as `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET` and
+   `YOUTUBE_REFRESH_TOKEN`.
 
 ## Usage
 
@@ -27,5 +31,5 @@ newsroom-youtube upload out/2026-12-08
 ```
 
 Environment: `YOUTUBE_PRIVACY` (`private` default, `unlisted`, `public`), `YOUTUBE_CATEGORY_ID`
-(default `25`, News & Politics). Videos are declared not made-for-kids and as containing synthetic
-media. Custom thumbnails require a verified channel; a failed thumbnail does not fail the upload.
+(default `25`, News & Politics). `YOUTUBE_SYNTHETIC_MEDIA` (`true` default, or `false`) sets `containsSyntheticMedia`. Videos are
+declared not made-for-kids. A missing `guardrails.json` forces private. Custom thumbnails require a verified channel; a failed thumbnail does not fail the upload.

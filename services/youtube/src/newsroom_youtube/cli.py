@@ -11,13 +11,16 @@ from newsroom_youtube import uploader
 log = logging.getLogger("newsroom_youtube")
 
 STORE_STEPS = """
-Store the refresh token (do NOT commit it or write it into the repo):
+Store the credentials (do NOT commit them or write them into the repo), in AWS us-east-1:
   1. AWS console -> Systems Manager -> Parameter Store -> Create parameter
-  2. Name: the path the youtube task definition reads (e.g. /newsroom/youtube/refresh-token)
-  3. Type: SecureString, KMS key: default (aws/ssm)
-  4. Value: the refresh token printed above
-  5. Store YOUTUBE_CLIENT_ID and YOUTUBE_CLIENT_SECRET the same way
-For local runs: export YOUTUBE_CLIENT_ID=... YOUTUBE_CLIENT_SECRET=... YOUTUBE_REFRESH_TOKEN=...
+  2. Tier: Standard, Type: SecureString, KMS key: default (alias/aws/ssm)
+  3. Create one parameter per name:
+       /newsroom/youtube/client_id      (value: client_id from the client secrets JSON)
+       /newsroom/youtube/client_secret  (value: client_secret from the client secrets JSON)
+       /newsroom/youtube/refresh_token  (value: the refresh token printed above)
+     (CloudShell is fine as an alternative to the console.)
+The pipeline injects them as YOUTUBE_CLIENT_ID / YOUTUBE_CLIENT_SECRET / YOUTUBE_REFRESH_TOKEN.
+For local runs, export those three variables instead.
 
 Reminder: the Google OAuth consent screen must be "In production" (not "Testing"),
 otherwise the refresh token expires after 7 days.

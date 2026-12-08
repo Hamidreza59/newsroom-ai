@@ -258,6 +258,16 @@ class YouTubeMeta(_Camel):
     tags: list[str]
 
 
+class YouTubeResult(BaseModel):
+    video_id: str
+    url: str
+    privacy: Literal["private", "unlisted", "public"]
+    thumbnail_set: bool = False
+    short_id: str | None = None
+    short_url: str | None = None
+    uploaded_at: str
+
+
 class Episode(_Camel):
     date: str
     show_name: str

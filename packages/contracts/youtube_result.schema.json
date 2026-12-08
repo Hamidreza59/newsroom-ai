@@ -1,0 +1,55 @@
+{
+  "properties": {
+    "privacy": {
+      "enum": [
+        "private",
+        "unlisted",
+        "public"
+      ],
+      "type": "string"
+    },
+    "short_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "short_url": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "thumbnail_set": {
+      "default": false,
+      "type": "boolean"
+    },
+    "uploaded_at": {
+      "type": "string"
+    },
+    "url": {
+      "type": "string"
+    },
+    "video_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "video_id",
+    "url",
+    "privacy",
+    "uploaded_at"
+  ],
+  "title": "YouTubeResult",
+  "type": "object"
+}

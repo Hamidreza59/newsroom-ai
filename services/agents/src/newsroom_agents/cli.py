@@ -86,7 +86,7 @@ def main() -> None:
     run = sub.add_parser("run", help="write today's show package (script, fact-checked)")
     run.add_argument("--date", help="show date YYYY-MM-DD (default: today, US/Eastern)")
     run.add_argument("--offline", action="store_true", help="use sample market data and news")
-    run.add_argument("--llm", choices=["ollama", "openai", "mock"])
+    run.add_argument("--llm", choices=["ollama", "openai", "bedrock", "mock"])
     run.add_argument("--no-record", action="store_true", help="don't save stories to the archive")
     run.add_argument("--review", action="store_true",
                      help="pause for human approval when guardrails rewrite on-air copy")
@@ -96,7 +96,7 @@ def main() -> None:
     weekly.add_argument("--week", help="ISO week YYYY-Www (default: this week, US/Eastern)")
     weekly.add_argument("--topic", help="explainer key to use instead of the automatic pick")
     weekly.add_argument("--offline", action="store_true", help="use sample market data and news")
-    weekly.add_argument("--llm", choices=["ollama", "openai", "mock"])
+    weekly.add_argument("--llm", choices=["ollama", "openai", "bedrock", "mock"])
     weekly.add_argument("--no-record", action="store_true", help="don't remember the topic")
     weekly.set_defaults(func=cmd_weekly)
 

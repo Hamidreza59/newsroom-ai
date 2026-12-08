@@ -218,7 +218,7 @@ each agentic-AI principle maps to code.
 ### Model routing
 
 `LlmRouter` gives each agent a provider for its tier, built on **LangChain** chat models
-(`ChatOllama`, `ChatOpenAI`) with `with_structured_output` against Pydantic schemas and automatic
+(`ChatOllama`, `ChatOpenAI`, `ChatBedrockConverse`) with `with_structured_output` against Pydantic schemas and automatic
 retries. The rule of thumb: **fast** models get short, tightly constrained outputs that code
 verifies (the hook, the quiz); **smart** models get editorial judgment and long-form writing. The
 router also enforces a per-run LLM call budget and opens a circuit breaker after repeated
@@ -398,9 +398,10 @@ Copy `.env.example` to `.env`. All settings are optional.
 
 | Variable | Default | Notes |
 |---|---|---|
-| `LLM_PROVIDER` | `ollama` | `ollama`, `openai` (any OpenAI-compatible API, such as Groq, OpenRouter or OpenAI) or `mock` |
+| `LLM_PROVIDER` | `ollama` | `ollama`, `openai` (any OpenAI-compatible API, such as Groq, OpenRouter or OpenAI) `bedrock` (Amazon Bedrock) or `mock` |
 | `OLLAMA_MODEL` / `OLLAMA_FAST_MODEL` | `qwen2.5:14b` / `llama3.2` | Smart and fast tiers |
 | `OPENAI_BASE_URL` / `OPENAI_API_KEY` / `OPENAI_MODEL` / `OPENAI_FAST_MODEL` | Groq endpoint | Used when `LLM_PROVIDER=openai` |
+| `BEDROCK_MODEL` / `BEDROCK_FAST_MODEL` / `BEDROCK_REGION` | none / `BEDROCK_MODEL` / `AWS_REGION` or `us-east-1` | Used when `LLM_PROVIDER=bedrock`; see below |
 | `LLM_CALL_BUDGET` | `40` | Maximum LLM calls per episode |
 | `HUMAN_REVIEW` | `false` | Pause for approval when guardrails rewrite on-air copy (same as `--review`) |
 | `MCP_URL` | empty | Streamable-HTTP MCP endpoint for the agents; empty spawns the server over stdio |
@@ -411,6 +412,12 @@ Copy `.env.example` to `.env`. All settings are optional.
 | `STORIES_PER_SHOW` | `5` | Upper bound; the agents or voice service may drop stories to fit |
 | `MAX_SECONDS` | `235` | Hard cap on episode length (under 4 minutes) |
 | `SHOW_NAME` | `Bits & Bulls` | Used on screen, in the script and in metadata |
+
+**Bedrock.** Set `LLM_PROVIDER=bedrock` and copy model ids (inference-profile ids such as
+`us.anthropic.claude-...`) from the Bedrock console into `BEDROCK_MODEL` and `BEDROCK_FAST_MODEL`;
+there is no default. Enable model access for them in the console first. Credentials come only from
+the default AWS chain (the task role in production). Locally, a short-lived Bedrock API key works:
+`export AWS_BEARER_TOKEN_BEDROCK=...`. Token counts per agent appear in `run_report.json`.
 
 ---
 

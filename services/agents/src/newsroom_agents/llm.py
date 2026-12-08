@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, Protocol, TypeVar
 
 import newsroom_core.net  # noqa: F401
+from langchain_aws import ChatBedrockConverse
+from langchain_core.callbacks import UsageMetadataCallbackHandler
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_ollama import ChatOllama
@@ -38,15 +40,23 @@ class LangChainProvider:
         self.chat = chat
         self.method = method
         self.attempts = attempts
+        self.input_tokens = 0
+        self.output_tokens = 0
 
     async def generate_json(self, system: str, user: str, schema: type[T]) -> T:
         runnable = self.chat.with_structured_output(schema, method=self.method).with_retry(
             stop_after_attempt=self.attempts, retry_if_exception_type=(ValidationError, ValueError),
         )
+        meter = UsageMetadataCallbackHandler()
         try:
-            result = await runnable.ainvoke([SystemMessage(system), HumanMessage(user)])
+            result = await runnable.ainvoke([SystemMessage(system), HumanMessage(user)],
+                                            config={"callbacks": [meter]})
         except Exception as exc:
             raise LlmUnavailable(f"{self.name}: {type(exc).__name__}: {exc}") from exc
+        finally:
+            for u in meter.usage_metadata.values():
+                self.input_tokens += u.get("input_tokens", 0)
+                self.output_tokens += u.get("output_tokens", 0)
         if not isinstance(result, schema):
             raise LlmUnavailable(f"{self.name}: no structured result")
         return result
@@ -66,6 +76,16 @@ def openai_compatible_provider(base_url: str, api_key: str, model: str,
     chat = ChatOpenAI(model=model, base_url=base_url, api_key=api_key, temperature=temperature,
                       timeout=120, max_retries=1)
     return LangChainProvider(f"openai-compatible:{model}", chat, method="function_calling")
+
+
+def bedrock_provider(region: str, model: str, temperature: float = 0.5,
+                     max_tokens: int = 4096) -> LangChainProvider:
+    """Amazon Bedrock Converse API; credentials come from the default boto3 chain."""
+    if not model:
+        raise ValueError("BEDROCK_MODEL is not set (use a model or inference-profile id from the Bedrock console)")
+    chat = ChatBedrockConverse(model=model, region_name=region, temperature=temperature,
+                               max_tokens=max_tokens)
+    return LangChainProvider(f"bedrock:{model}", chat, method="function_calling")
 
 
 class MockProvider:
@@ -88,6 +108,9 @@ def make_llm(settings: Settings, tier: Tier = "smart") -> LlmProvider:
         case "openai":
             model = settings.openai_model if tier == "smart" else settings.openai_fast_model
             return openai_compatible_provider(settings.openai_base_url, settings.openai_api_key, model)
+        case "bedrock":
+            model = settings.bedrock_model if tier == "smart" else settings.bedrock_fast_model
+            return bedrock_provider(settings.bedrock_region, model)
         case "mock":
             return MockProvider()
     raise ValueError(f"unknown LLM_PROVIDER {settings.llm_provider!r}")
@@ -100,6 +123,8 @@ class AgentUsage:
     model: str
     calls: int = 0
     failures: int = 0
+    input_tokens: int = 0
+    output_tokens: int = 0
     seconds: float = 0.0
 
 
@@ -146,6 +171,7 @@ class _Metered:
         r.calls += 1
         usage.calls += 1
         started = time.monotonic()
+        tokens_before = (getattr(self.inner, "input_tokens", 0), getattr(self.inner, "output_tokens", 0))
         try:
             result = await self.inner.generate_json(system, user, schema)
         except LlmUnavailable:
@@ -159,5 +185,7 @@ class _Metered:
             raise
         finally:
             usage.seconds += time.monotonic() - started
+            usage.input_tokens += getattr(self.inner, "input_tokens", 0) - tokens_before[0]
+            usage.output_tokens += getattr(self.inner, "output_tokens", 0) - tokens_before[1]
         r.consecutive_failures = 0
         return result

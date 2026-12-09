@@ -258,6 +258,13 @@ class YouTubeMeta(_Camel):
     tags: list[str]
 
 
+class PlaylistEntry(BaseModel):
+    video_id: str
+    playlist_title: str
+    playlist_id: str
+    item_id: str
+
+
 class YouTubeResult(BaseModel):
     video_id: str
     url: str
@@ -265,6 +272,8 @@ class YouTubeResult(BaseModel):
     thumbnail_set: bool = False
     short_id: str | None = None
     short_url: str | None = None
+    caption_id: str | None = None
+    playlist_items: list[PlaylistEntry] = Field(default_factory=list)
     uploaded_at: str
 
 

@@ -16,9 +16,53 @@ class FakeRequest:
         return None, {"id": self.video_id}
 
 
+class Exec:
+    def __init__(self, value=None, error=None):
+        self.value, self.error = value, error
+
+    def execute(self):
+        if self.error:
+            raise self.error
+        return self.value
+
+
 class FakeYouTube:
-    def __init__(self, failures=(), thumb_error=None):
+    def __init__(self, failures=(), thumb_error=None, existing=(), caption_error=None,
+                 playlist_error=None):
         self.inserts, self.thumbs, self.failures, self.thumb_error = [], [], list(failures), thumb_error
+        self.captions_calls, self.created, self.items = [], [], []
+        self.pages = [list(existing)]
+        self.caption_error, self.playlist_error = caption_error, playlist_error
+
+    def captions(self):
+        return SimpleNamespace(insert=self._caption_insert)
+
+    def _caption_insert(self, part, body, media_body):
+        self.captions_calls.append((part, body, media_body.mimetype()))
+        return Exec({"id": "cap1"}, self.caption_error)
+
+    def playlists(self):
+        return SimpleNamespace(list=self._pl_list, insert=self._pl_insert)
+
+    def _pl_list(self, part, mine, maxResults, pageToken=None):
+        assert part == "snippet" and mine is True and maxResults == 50
+        index = int(pageToken or 0)
+        page = self.pages[index]
+        out = {"items": [{"id": f"pl-{t}", "snippet": {"title": t}} for t in page]}
+        if index + 1 < len(self.pages):
+            out["nextPageToken"] = str(index + 1)
+        return Exec(out, self.playlist_error)
+
+    def _pl_insert(self, part, body):
+        self.created.append(body)
+        return Exec({"id": f"pl-{body['snippet']['title']}"})
+
+    def playlistItems(self):
+        return SimpleNamespace(insert=self._item_insert)
+
+    def _item_insert(self, part, body):
+        self.items.append(body["snippet"])
+        return Exec({"id": f"item{len(self.items)}"})
 
     def videos(self):
         return SimpleNamespace(insert=self._insert)
@@ -188,3 +232,110 @@ def test_missing_files(tmp_path):
     d.mkdir()
     with pytest.raises(uploader.UploadError, match="video.mp4"):
         uploader.build_plan(d, {})
+
+
+MAIN = uploader.DEFAULT_PLAYLIST
+SHORTS = uploader.DEFAULT_SHORTS_PLAYLIST
+
+
+def add_extras(d):
+    (d / "captions.srt").write_text("1\n00:00:00,000 --> 00:00:01,000\nhi\n")
+    (d / "episode.json").write_text(json.dumps({"scenes": [
+        {"type": "coldopen", "category": None}, {"type": "market", "category": None},
+        {"type": "news", "category": "AI"}, {"type": "news", "category": "Tech"},
+        {"type": "explainer", "category": "AI"}, {"type": "quiz", "category": None}]}))
+
+
+def test_captions_inserted(episode):
+    add_extras(episode)
+    yt = FakeYouTube()
+    _, result = run(episode, yt)
+    part, body, mime = yt.captions_calls[0]
+    assert part == "snippet" and mime == "application/octet-stream"
+    assert body == {"snippet": {"videoId": "vid1", "language": "en", "name": "English",
+                                "isDraft": False}}
+    assert result.caption_id == "cap1"
+    assert json.loads((episode / "youtube_result.json").read_text())["caption_id"] == "cap1"
+
+
+def test_playlists_find_or_create_and_topics(episode):
+    add_extras(episode)
+    add_short(episode)
+    yt = FakeYouTube(existing=[MAIN])
+    _, result = run(episode, yt)
+    created = [b["snippet"]["title"] for b in yt.created]
+    assert created == ["Bits & Bulls — Markets", "Bits & Bulls — AI News",
+                       "Bits & Bulls — Tech News", SHORTS]
+    assert all(b["status"]["privacyStatus"] == "public" and "Aeqora LLC" in b["snippet"]["description"]
+               for b in yt.created)
+    assert [(i["resourceId"]["videoId"], i["playlistId"]) for i in yt.items][:2] == [
+        ("vid1", f"pl-{MAIN}"), ("vid1", "pl-Bits & Bulls — Markets")]
+    assert yt.items[-1]["resourceId"]["videoId"] == "vid2"
+    assert {(e.video_id, e.playlist_title) for e in result.playlist_items} >= {
+        ("vid1", MAIN), ("vid2", SHORTS)}
+
+
+def test_playlist_lookup_paginates(episode):
+    yt = FakeYouTube()
+    yt.pages = [["a"], [MAIN]]
+    run(episode, yt)
+    assert yt.created == []
+
+
+def test_toggles_off(episode):
+    add_extras(episode)
+    yt = FakeYouTube()
+    plan, _ = run(episode, yt, {"YOUTUBE_CAPTIONS": "false", "YOUTUBE_PLAYLISTS": "0"})
+    assert plan.captions is None and plan.main_playlists == ()
+    assert yt.captions_calls == [] and yt.items == [] and yt.created == []
+    with pytest.raises(uploader.UploadError, match="YOUTUBE_CAPTIONS"):
+        uploader.build_plan(episode, {"YOUTUBE_CAPTIONS": "maybe"})
+
+
+def test_scope_error_warns_without_failing(episode, caplog):
+    add_extras(episode)
+    err = HttpError(SimpleNamespace(status=403, reason="Forbidden"),
+                    b'{"error": {"errors": [{"reason": "insufficientPermissions"}]}}')
+    yt = FakeYouTube(caption_error=err, playlist_error=err)
+    _, result = run(episode, yt)
+    assert result.video_id == "vid1" and result.caption_id is None and result.playlist_items == []
+    assert "re-run `newsroom-youtube auth` and update /newsroom/youtube/refresh_token in SSM " \
+        "Parameter Store" in caplog.text
+
+
+def test_other_errors_warn_without_failing(episode, caplog):
+    add_extras(episode)
+    yt = FakeYouTube(caption_error=http_error(500), playlist_error=http_error(403))
+    _, result = run(episode, yt)
+    assert result.video_id == "vid1" and result.caption_id is None
+    assert "captions.insert" in caplog.text and "playlist update" in caplog.text
+
+
+def test_partial_rerun_only_missing_parts(episode):
+    add_extras(episode)
+    run(episode, FakeYouTube(caption_error=http_error(403), playlist_error=http_error(403)))
+    yt = FakeYouTube(existing=[MAIN])
+    _, result = run(episode, yt)
+    assert yt.inserts == [] and yt.thumbs == []
+    assert result.caption_id == "cap1" and len(yt.captions_calls) == 1
+    again = FakeYouTube()
+    _, result = run(episode, again)
+    assert again.captions_calls == [] and again.items == [] and again.inserts == []
+    assert len(result.playlist_items) == 4
+
+
+def test_dry_run_lists_captions_and_playlists(episode, monkeypatch, capsys):
+    add_extras(episode)
+    add_short(episode)
+    for var in uploader.CREDENTIAL_VARS:
+        monkeypatch.delenv(var, raising=False)
+    cli.cmd_upload(SimpleNamespace(episode_dir=str(episode), dry_run=True))
+    out = capsys.readouterr().out
+    assert "captions: captions.srt" in out
+    assert f"{MAIN}, Bits & Bulls — Markets, Bits & Bulls — AI News" in out
+    assert f"playlists (short): {SHORTS}" in out
+
+
+def test_auth_scopes():
+    assert uploader.SCOPES == ["https://www.googleapis.com/auth/youtube.upload",
+                               "https://www.googleapis.com/auth/youtube.force-ssl"]

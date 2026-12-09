@@ -275,6 +275,7 @@ class YouTubeResult(BaseModel):
     caption_id: str | None = None
     playlist_items: list[PlaylistEntry] = Field(default_factory=list)
     uploaded_at: str
+    run_id: str | None = None
 
 
 class Episode(_Camel):

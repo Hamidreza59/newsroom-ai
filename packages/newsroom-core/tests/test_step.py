@@ -15,6 +15,12 @@ class FakeS3:
     def download_file(self, bucket, key, filename):
         Path(filename).write_bytes(self.objects[key])
 
+    def delete_objects(self, Bucket, Delete):
+        assert len(Delete["Objects"]) <= 1000
+        for obj in Delete["Objects"]:
+            del self.objects[obj["Key"]]
+        return {}
+
     def upload_file(self, filename, bucket, key):
         self.objects[key] = Path(filename).read_bytes()
 
@@ -23,7 +29,8 @@ def run(s3, tmp_path, command, **kwargs):
     opts = {"pulls": [], "pushes": [], "state": False}
     opts.update(kwargs)
     return step.run_step(s3, "b", "2026-12-08", tmp_path / "out", tmp_path / "data",
-                         opts["pulls"], opts["pushes"], opts["state"], command)
+                         opts["pulls"], opts["pushes"], opts["state"], command,
+                         fresh=opts.get("fresh", False))
 
 
 def py(code: str) -> list[str]:
@@ -110,3 +117,28 @@ def test_demo_site_prefix_never_touches_out(tmp_path):
     assert s3.objects["demo/2026-12-08/web/post.json"] == b"p"
     assert s3.objects["out/web/index.json"] == b"live"
     assert not [k for k in s3.objects if k.startswith("out/2026")]
+
+
+def test_fresh_deletes_only_the_date_prefix_and_does_not_pull(tmp_path):
+    s3 = FakeS3({"episodes/2026-12-08/youtube_result.json": b"stale",
+                 "episodes/2026-12-08/a/b.json": b"x",
+                 "episodes/2026-12-09/keep": b"k", "state/newsroom.db": b"db"})
+    code = run(s3, tmp_path, py(
+        f"import pathlib; d=pathlib.Path(r'{tmp_path}/out/2026-12-08');"
+        "assert not d.exists() or not any(d.iterdir()); d.mkdir(parents=True, exist_ok=True);"
+        "(d/'episode.json').write_text('new')"),
+        pulls=["episodes"], pushes=["episodes"], fresh=True)
+    assert code == 0
+    assert set(s3.objects) == {"episodes/2026-12-08/episode.json", "episodes/2026-12-09/keep",
+                               "state/newsroom.db"}
+
+
+def test_fresh_batches_deletes_over_1000_keys(tmp_path):
+    s3 = FakeS3({f"episodes/2026-12-08/f{i}": b"x" for i in range(2500)})
+    assert step.delete_prefix(s3, "b", "episodes/2026-12-08/") == 2500
+    assert s3.objects == {}
+
+
+def test_fresh_flag_parses():
+    assert step.build_parser().parse_args(["--fresh", "--", "true"]).fresh is True
+    assert step.build_parser().parse_args(["--", "true"]).fresh is False

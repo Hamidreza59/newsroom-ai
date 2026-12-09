@@ -51,6 +51,17 @@
       ],
       "type": "string"
     },
+    "run_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "short_id": {
       "anyOf": [
         {

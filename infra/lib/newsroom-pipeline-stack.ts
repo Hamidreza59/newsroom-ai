@@ -73,7 +73,7 @@ export class NewsroomPipelineStack extends cdk.Stack {
         memoryMiB: 2048,
         entryPoint: PY_STEP,
         command: [
-          "--state", "--push", "episodes", "--",
+          "--fresh", "--state", "--push", "episodes", "--",
           "env", "MCP_URL=", "newsroom-agents", "run",
           ...(demo ? ["--offline", "--llm", "mock", "--no-record"] : []),
           "--date", "{date}",
@@ -283,6 +283,9 @@ export class NewsroomPipelineStack extends cdk.Stack {
     );
     if (name === "agents") {
       role.addToPrincipalPolicy(
+        new iam.PolicyStatement({ actions: ["s3:DeleteObject"], resources: [props.bucket.arnForObjects("episodes/*")] }),
+      );
+      role.addToPrincipalPolicy(
         new iam.PolicyStatement({
           actions: ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
           resources: [
@@ -309,7 +312,15 @@ export class NewsroomPipelineStack extends cdk.Stack {
         subnets: { subnets: [props.vpc.publicSubnets[0]] },
         securityGroups: [sg],
         containerOverrides: [
-          { containerDefinition: container, environment: [{ name: "DATE", value: sfn.JsonPath.stringAt("$.date") }] },
+          {
+            containerDefinition: container,
+            environment: [
+              { name: "DATE", value: sfn.JsonPath.stringAt("$.date") },
+              ...(name === "youtube"
+                ? [{ name: "PIPELINE_RUN_ID", value: sfn.JsonPath.stringAt("$$.Execution.Name") }]
+                : []),
+            ],
+          },
         ],
         resultPath: sfn.JsonPath.DISCARD,
       });

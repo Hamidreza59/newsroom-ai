@@ -47,6 +47,16 @@ def download_prefix(s3, bucket: str, prefix: str, dest: Path) -> int:
     return count
 
 
+def delete_prefix(s3, bucket: str, prefix: str) -> int:
+    keys = list_keys(s3, bucket, prefix)
+    for i in range(0, len(keys), 1000):
+        resp = s3.delete_objects(Bucket=bucket,
+                                 Delete={"Objects": [{"Key": k} for k in keys[i:i + 1000]], "Quiet": True})
+        if resp.get("Errors"):
+            raise RuntimeError(f"failed to delete {len(resp['Errors'])} objects under {prefix}")
+    return len(keys)
+
+
 def snapshot(root: Path) -> Snapshot:
     snap: Snapshot = {}
     if root.is_dir():
@@ -85,9 +95,12 @@ def save_state(s3, bucket: str, data_dir: Path) -> bool:
 
 
 def run_step(s3, bucket: str, date: str, out_dir: Path, data_dir: Path, pulls: list[str],
-             pushes: list[str], state: bool, command: list[str], site_prefix: str = "out") -> int:
+             pushes: list[str], state: bool, command: list[str], site_prefix: str = "out", fresh: bool = False) -> int:
     episode = out_dir / date
     web = out_dir / "web"
+    if fresh:
+        log.info("fresh run: deleted %d objects under episodes/%s/", delete_prefix(s3, bucket, f"episodes/{date}/"), date)
+        pulls = [p for p in pulls if p != "episodes"]
     if "episodes" in pulls:
         log.info("pulled %d files for %s", download_prefix(s3, bucket, f"episodes/{date}/", episode), date)
     if "web" in pulls:
@@ -133,6 +146,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--push", action="append", choices=PUSHES, default=[])
     p.add_argument("--site-prefix", default="out", help="S3 prefix for site content (demo runs use demo)")
     p.add_argument("--state", action="store_true", help="restore and save state/newsroom.db")
+    p.add_argument("--fresh", action="store_true",
+                   help="delete episodes/<date>/ in S3 before running; no episode pull")
     p.add_argument("command", nargs=argparse.REMAINDER)
     return p
 
@@ -155,4 +170,4 @@ def main(argv: list[str] | None = None) -> None:
 
     s3 = boto3.client("s3")
     sys.exit(run_step(s3, bucket, args.date, out_dir, data_dir, args.pull, args.push,
-                      args.state, command, args.site_prefix))
+                      args.state, command, args.site_prefix, args.fresh))

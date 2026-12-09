@@ -8,7 +8,13 @@
   "exports": {
     ".": "./src/index.ts"
   },
+  "scripts": {
+    "gen:assets": "node --experimental-strip-types --no-warnings scripts/generate-assets.mjs"
+  },
   "peerDependencies": {
     "react": "19.1.10"
+  },
+  "devDependencies": {
+    "sharp": "0.35.5"
   }
 }

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AeqoraWordmark } from "@newsroom/brand";
 import { PageHeader } from "@/components/ui/Section";
 import { siteConfig } from "@/site.config";
 
@@ -17,6 +18,7 @@ export default function AboutPage() {
           {siteConfig.name} explains the day&apos;s markets, AI, tech and biotech news in a few minutes, every day.
         </p>
         <p>{siteConfig.name} is produced by {siteConfig.company}.</p>
+        <AeqoraWordmark height={22} />
         <p>
           Contact:{" "}
           <a href={`mailto:${siteConfig.contactEmail}`} className="underline hover:text-ink">

@@ -1,4 +1,4 @@
-import { Logo } from "@newsroom/brand";
+import { AeqoraWordmark, Logo } from "@newsroom/brand";
 import Link from "next/link";
 import { siteConfig } from "@/site.config";
 
@@ -34,8 +34,9 @@ export function SiteFooter() {
           </ul>
         </div>
       </div>
-      <div className="border-t border-line py-5 text-center text-xs text-muted">
-        © {new Date().getFullYear()} {siteConfig.company} ·{" "}
+      <div className="flex items-center justify-center gap-2 border-t border-line py-5 text-xs text-muted">
+        <AeqoraWordmark height={14} />
+        <span>© {new Date().getFullYear()} {siteConfig.company} ·</span>
         <a href={`mailto:${siteConfig.contactEmail}`} className="hover:text-ink">{siteConfig.contactEmail}</a>
       </div>
     </footer>

@@ -10,6 +10,7 @@
     "gen:types": "json2ts --input ../../packages/contracts/episode.schema.json --output src/contract.ts --no-additionalProperties"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.1187.0",
     "@newsroom/brand": "*",
     "@remotion/cli": "4.0.541",
     "@remotion/google-fonts": "4.0.541",

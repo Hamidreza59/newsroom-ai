@@ -874,7 +874,7 @@ dependencies = [
     { name = "langchain-openai" },
     { name = "langgraph" },
     { name = "mcp" },
-    { name = "newsroom-core" },
+    { name = "newsroom-core", extra = ["aws"] },
 ]
 
 [package.metadata]
@@ -885,7 +885,7 @@ requires-dist = [
     { name = "langchain-openai", specifier = ">=1.0" },
     { name = "langgraph", specifier = ">=1.0" },
     { name = "mcp", specifier = ">=1.20" },
-    { name = "newsroom-core", editable = "packages/newsroom-core" },
+    { name = "newsroom-core", extras = ["aws"], editable = "packages/newsroom-core" },
 ]
 
 [[package]]
@@ -938,12 +938,19 @@ dependencies = [
     { name = "truststore" },
 ]
 
+[package.optional-dependencies]
+aws = [
+    { name = "boto3" },
+]
+
 [package.metadata]
 requires-dist = [
+    { name = "boto3", marker = "extra == 'aws'", specifier = ">=1.35" },
     { name = "httpx", specifier = ">=0.28" },
     { name = "pydantic", specifier = ">=2.10" },
     { name = "truststore", specifier = ">=0.10" },
 ]
+provides-extras = ["aws"]
 
 [[package]]
 name = "newsroom-mcp"
@@ -971,11 +978,11 @@ name = "newsroom-publisher"
 version = "0.2.0"
 source = { editable = "services/publisher" }
 dependencies = [
-    { name = "newsroom-core" },
+    { name = "newsroom-core", extra = ["aws"] },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "newsroom-core", editable = "packages/newsroom-core" }]
+requires-dist = [{ name = "newsroom-core", extras = ["aws"], editable = "packages/newsroom-core" }]
 
 [[package]]
 name = "newsroom-voice"
@@ -984,7 +991,7 @@ source = { editable = "services/voice" }
 dependencies = [
     { name = "boto3" },
     { name = "kokoro-onnx" },
-    { name = "newsroom-core" },
+    { name = "newsroom-core", extra = ["aws"] },
     { name = "numpy" },
     { name = "soundfile" },
 ]
@@ -993,7 +1000,7 @@ dependencies = [
 requires-dist = [
     { name = "boto3", specifier = ">=1.35" },
     { name = "kokoro-onnx", specifier = ">=0.5" },
-    { name = "newsroom-core", editable = "packages/newsroom-core" },
+    { name = "newsroom-core", extras = ["aws"], editable = "packages/newsroom-core" },
     { name = "numpy", specifier = ">=2.0" },
     { name = "soundfile", specifier = ">=0.13" },
 ]
@@ -1006,7 +1013,7 @@ dependencies = [
     { name = "google-api-python-client" },
     { name = "google-auth" },
     { name = "google-auth-oauthlib" },
-    { name = "newsroom-core" },
+    { name = "newsroom-core", extra = ["aws"] },
     { name = "truststore" },
 ]
 
@@ -1015,7 +1022,7 @@ requires-dist = [
     { name = "google-api-python-client", specifier = ">=2.150" },
     { name = "google-auth", specifier = ">=2.35" },
     { name = "google-auth-oauthlib", specifier = ">=1.2" },
-    { name = "newsroom-core", editable = "packages/newsroom-core" },
+    { name = "newsroom-core", extras = ["aws"], editable = "packages/newsroom-core" },
     { name = "truststore", specifier = ">=0.10" },
 ]
 

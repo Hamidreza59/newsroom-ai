@@ -4,7 +4,7 @@ version = "0.2.0"
 description = "LangGraph agents that write and fact-check the show"
 license = "MIT"
 requires-python = ">=3.12,<3.14"
-dependencies = ["newsroom-core", "mcp>=1.20", "langgraph>=1.0", "langchain-core>=1.0", "langchain-ollama>=1.0", "langchain-openai>=1.0", "langchain-aws>=1.0"]
+dependencies = ["newsroom-core[aws]", "mcp>=1.20", "langgraph>=1.0", "langchain-core>=1.0", "langchain-ollama>=1.0", "langchain-openai>=1.0", "langchain-aws>=1.0"]
 
 [project.scripts]
 newsroom-agents = "newsroom_agents.cli:main"

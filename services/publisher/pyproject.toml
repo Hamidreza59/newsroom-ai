@@ -4,7 +4,7 @@ version = "0.2.0"
 description = "Publisher: website posts and upload packages for each episode"
 license = "MIT"
 requires-python = ">=3.12,<3.14"
-dependencies = ["newsroom-core"]
+dependencies = ["newsroom-core[aws]"]
 
 [project.scripts]
 newsroom-publisher = "newsroom_publisher.cli:main"

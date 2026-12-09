@@ -6,6 +6,11 @@ license = "MIT"
 requires-python = ">=3.12,<3.14"
 dependencies = ["pydantic>=2.10", "httpx>=0.28", "truststore>=0.10"]
 
+[project.optional-dependencies]
+aws = ["boto3>=1.35"]
+
+[project.scripts]
+newsroom-step = "newsroom_core.step:main"
 
 [build-system]
 requires = ["hatchling"]

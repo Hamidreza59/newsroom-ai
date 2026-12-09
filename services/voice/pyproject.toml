@@ -5,7 +5,7 @@ description = "Voice service: narration, timing, captions, lip-sync and episode 
 license = "MIT"
 requires-python = ">=3.12,<3.14"
 dependencies = [
-    "newsroom-core",
+    "newsroom-core[aws]",
     "numpy>=2.0",
     "soundfile>=0.13",
     "kokoro-onnx>=0.5",

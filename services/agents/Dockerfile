@@ -5,7 +5,8 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 COPY packages packages
 COPY services services
-RUN uv sync --frozen --no-dev --no-editable --package newsroom-agents
+RUN uv sync --frozen --no-dev --no-editable --package newsroom-agents \
+    && uv sync --frozen --no-dev --no-editable --inexact --package newsroom-mcp
 
 FROM python:3.12-slim
 RUN useradd --create-home --uid 10001 newsroom \

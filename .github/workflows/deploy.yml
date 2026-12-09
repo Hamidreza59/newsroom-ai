@@ -8,6 +8,11 @@ on:
       - "services/api/**"
       - "services/newsroom-mcp/**"
       - "packages/**"
+      - "services/agents/**"
+      - "services/voice/**"
+      - "services/studio/**"
+      - "services/publisher/**"
+      - "services/youtube/**"
       - "deploy/**"
       - "uv.lock"
       - "package-lock.json"
@@ -23,8 +28,127 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    runs-on: ubuntu-24.04-arm
+    outputs:
+      site: ${{ steps.diff.outputs.site }}
+      agents: ${{ steps.diff.outputs.agents }}
+      voice: ${{ steps.diff.outputs.voice }}
+      studio: ${{ steps.diff.outputs.studio }}
+      publisher: ${{ steps.diff.outputs.publisher }}
+      youtube: ${{ steps.diff.outputs.youtube }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          files=""
+          if [ "${{ github.event_name }}" = push ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
+          fi
+          hit() { [ -z "$files" ] || echo "$files" | grep -Eq "$1" && echo true || echo false; }
+          shared='^(packages/|uv\.lock$|package-lock\.json$|pyproject\.toml$|\.github/workflows/deploy\.yml$)'
+          {
+            echo "site=$(hit "$shared|^services/(web|api|newsroom-mcp)/|^deploy/[^/]+$")"
+            for svc in agents voice studio publisher youtube; do
+              echo "$svc=$(hit "$shared|^services/$svc/")"
+            done
+          } >> "$GITHUB_OUTPUT"
+
+  pipeline-images:
+    needs: changes
+    if: ${{ vars.AWS_DEPLOY_ROLE_ARN != '' && (needs.changes.outputs.agents == 'true' || needs.changes.outputs.voice == 'true' || needs.changes.outputs.studio == 'true' || needs.changes.outputs.publisher == 'true' || needs.changes.outputs.youtube == 'true') }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build and push agents
+        if: ${{ needs.changes.outputs.agents == 'true' }}
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: services/agents/Dockerfile
+          platforms: linux/arm64
+          push: true
+          tags: |
+            ${{ steps.ecr.outputs.registry }}/newsroom/agents:${{ github.sha }}
+            ${{ steps.ecr.outputs.registry }}/newsroom/agents:latest
+          cache-from: type=gha,scope=agents
+          cache-to: type=gha,scope=agents,mode=max
+
+      - name: Build and push voice
+        if: ${{ needs.changes.outputs.voice == 'true' }}
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: services/voice/Dockerfile
+          platforms: linux/arm64
+          push: true
+          tags: |
+            ${{ steps.ecr.outputs.registry }}/newsroom/voice:${{ github.sha }}
+            ${{ steps.ecr.outputs.registry }}/newsroom/voice:latest
+          cache-from: type=gha,scope=voice
+          cache-to: type=gha,scope=voice,mode=max
+
+      - name: Build and push studio
+        if: ${{ needs.changes.outputs.studio == 'true' }}
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: services/studio/Dockerfile
+          platforms: linux/arm64
+          push: true
+          tags: |
+            ${{ steps.ecr.outputs.registry }}/newsroom/studio:${{ github.sha }}
+            ${{ steps.ecr.outputs.registry }}/newsroom/studio:latest
+          cache-from: type=gha,scope=studio
+          cache-to: type=gha,scope=studio,mode=max
+
+      - name: Build and push publisher
+        if: ${{ needs.changes.outputs.publisher == 'true' }}
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: services/publisher/Dockerfile
+          platforms: linux/arm64
+          push: true
+          tags: |
+            ${{ steps.ecr.outputs.registry }}/newsroom/publisher:${{ github.sha }}
+            ${{ steps.ecr.outputs.registry }}/newsroom/publisher:latest
+          cache-from: type=gha,scope=publisher
+          cache-to: type=gha,scope=publisher,mode=max
+
+      - name: Build and push youtube
+        if: ${{ needs.changes.outputs.youtube == 'true' }}
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: services/youtube/Dockerfile
+          platforms: linux/arm64
+          push: true
+          tags: |
+            ${{ steps.ecr.outputs.registry }}/newsroom/youtube:${{ github.sha }}
+            ${{ steps.ecr.outputs.registry }}/newsroom/youtube:latest
+          cache-from: type=gha,scope=youtube
+          cache-to: type=gha,scope=youtube,mode=max
+
   deploy:
-    if: ${{ vars.AWS_DEPLOY_ROLE_ARN != '' }}
+    needs: changes
+    if: ${{ vars.AWS_DEPLOY_ROLE_ARN != '' && needs.changes.outputs.site == 'true' }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 45
     steps:

@@ -1,8 +1,7 @@
 const contactEmail = "hello@aeqora.ai";
 
 export const siteConfig = {
-  name: "Newsroom",
-  showName: "Bits & Bulls",
+  name: "Bits & Bulls",
   company: "Aeqora LLC",
   contactEmail,
   tagline: "Markets, AI, tech & biotech — explained daily",

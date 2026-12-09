@@ -17,6 +17,7 @@ WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0 API_URL=http://newsroom-api:8000
 COPY --from=build --chown=newsroom /app/services/web/.next/standalone ./
 COPY --from=build --chown=newsroom /app/services/web/.next/static services/web/.next/static
+COPY --from=build --chown=newsroom /app/services/web/public services/web/public
 USER newsroom
 EXPOSE 3000
 CMD ["node", "services/web/server.js"]

@@ -13,7 +13,7 @@ COPY packages/brand packages/brand
 COPY services/studio services/studio
 WORKDIR /app/services/studio
 ENV REMOTION_CHROME_EXECUTABLE=/usr/bin/chromium
-RUN useradd --create-home --uid 10001 newsroom && chown -R newsroom /app
+RUN useradd --create-home --uid 10001 newsroom && mkdir -p /data/out && chown -R newsroom /app /data
 USER newsroom
 VOLUME /data/out
 ENTRYPOINT ["npm", "run", "--silent", "render", "--"]

@@ -12,7 +12,7 @@
   "dependencies": {
     "@aws-sdk/client-s3": "3.1187.0",
     "@newsroom/brand": "*",
-    "@remotion/cli": "4.0.541",
+    "@remotion/cli": "4.0.549",
     "@remotion/google-fonts": "4.0.541",
     "react": "19.1.10",
     "react-dom": "19.1.10",

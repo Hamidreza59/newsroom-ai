@@ -6,6 +6,6 @@
     "@aws-cdk/aws-iam:minimizePolicies": true,
     "bedrockModel": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
     "bedrockFastModel": "qwen.qwen3-vl-235b-a22b",
-    "pipelineMode": "demo"
+    "pipelineMode": "live"
   }
 }

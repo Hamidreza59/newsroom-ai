@@ -75,7 +75,7 @@ The YouTube credentials are SecureString parameters created by hand (see `servic
 | `bedrockFastModel` | cdk.json (`qwen.qwen3-vl-235b-a22b`) | Cheaper model for fast steps (`BEDROCK_FAST_MODEL`) |
 | `ttsProvider` | `polly` | `TTS_PROVIDER` for the voice task |
 | `youtubePrivacy` | `private` | `private`, `unlisted` or `public` |
-| `pipelineMode` | `demo` (cdk.json) | `demo` runs offline mock providers with silent audio and no YouTube step (the mock episode is published only under `demo/` in the bucket, never the live `out/` prefix, and the demo publisher role cannot write `out/`); `live` is the real chain. `live` without `bedrockModel` fails at synth |
+| `pipelineMode` | `live` (cdk.json) | `live` is the real chain (Bedrock, Polly, YouTube upload) and is the default; `demo` runs offline mock providers with silent audio and no YouTube step (the mock episode is published only under `demo/` in the bucket, never the live `out/` prefix, and the demo publisher role cannot write `out/`); select it with `-c pipelineMode=demo`. `live` without `bedrockModel` fails at synth |
 | `pipelineImageTag` | `latest` | Image tag the tasks run |
 | `scheduleEnabled` | `false` | `true` enables the weekday schedule |
 | `notifyEmail` | `hello@aeqora.ai` | SNS subscriber |
@@ -86,16 +86,17 @@ Zip and upload the repo (without `node_modules`) to CloudShell, then:
 
 ```bash
 cd infra && npm install
-npx cdk deploy --all -c budgetEmail=hello@aeqora.ai                         # demo mode, no schedule (models come from cdk.json)
-npx cdk deploy --all -c budgetEmail=hello@aeqora.ai -c pipelineMode=live    # go live
+npx cdk deploy --all -c budgetEmail=hello@aeqora.ai
 ```
+
+This deploys live mode by default (models and `pipelineMode` come from cdk.json) with the schedule disabled. For an offline demo run add `-c pipelineMode=demo`.
 
 Push to `main` first so GitHub Actions builds the five service images, and confirm the SNS email subscription.
 
 ### Run it
 
 - Manually: Step Functions console, `newsroom-daily`, Start execution with `{}`. The date defaults to the UTC date of the execution start, which matches New York for the 17:30 ET schedule; for a manual run after 7 pm ET (or a re-run) pass `{"date": "YYYY-MM-DD"}`.
-- Schedule: redeploy with `-c scheduleEnabled=true` (keep your other `-c` values).
+- Schedule: redeploy with `-c scheduleEnabled=true`. Once enabled, also put `"scheduleEnabled": true` in cdk.json so later deploys don't turn it off.
 - Public videos: redeploy with `-c youtubePrivacy=public`. The uploader still forces private when guardrails ask for review.
 
 ### Cost (approximate, per month, ~22 runs)

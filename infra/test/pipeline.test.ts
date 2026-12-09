@@ -166,6 +166,37 @@ describe("NewsroomPipelineStack", () => {
     }
   });
 
+  it("only the agents step runs --fresh, and only the agents role can delete (episodes/* only)", () => {
+    for (const [name, { def, logicalId }] of Object.entries(tasks)) {
+      const command = def.Properties.ContainerDefinitions[0].Command as string[];
+      expect(command.includes("--fresh"), name).toBe(name === "agents");
+      const deletes = roleStatements(template, logicalId, "TaskRoleArn").filter((s) =>
+        actionsOf(s).some((a) => a === "s3:DeleteObject" || a === "s3:*"),
+      );
+      if (name !== "agents") {
+        expect(deletes, name).toEqual([]);
+        continue;
+      }
+      expect(deletes).toHaveLength(1);
+      expect(actionsOf(deletes[0])).toEqual(["s3:DeleteObject"]);
+      const resource = JSON.stringify(deletes[0].Resource);
+      expect(resource).toContain("episodes/*");
+      expect(resource.match(/\/\*/g)).toHaveLength(1);
+    }
+  });
+
+  it("passes the execution name to the youtube task as PIPELINE_RUN_ID, and only there", () => {
+    const states = stateMachine(template).States as Json;
+    for (const name of ["agents", "voice", "studio", "publisher", "youtube"]) {
+      for (const prefix of ["RunSpot", "RunOnDemand"]) {
+        const env = states[`${prefix}-${name}`].Parameters.Overrides.ContainerOverrides[0].Environment as Json[];
+        const runId = env.find((e) => e.Name === "PIPELINE_RUN_ID");
+        if (name === "youtube") expect(runId).toEqual({ Name: "PIPELINE_RUN_ID", "Value.$": "$$.Execution.Name" });
+        else expect(runId).toBeUndefined();
+      }
+    }
+  });
+
   it("task security group has no inbound rules", () => {
     for (const group of Object.values(template.findResources("AWS::EC2::SecurityGroup"))) {
       expect(group.Properties.SecurityGroupIngress ?? []).toEqual([]);

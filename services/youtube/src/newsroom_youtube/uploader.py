@@ -324,6 +324,10 @@ def _watch_url(video_id: str) -> str:
     return f"https://www.youtube.com/watch?v={video_id}"
 
 
+def _same_run(existing: YouTubeResult, run_id: str) -> bool:
+    return existing.run_id == run_id if run_id else existing.run_id is None
+
+
 def _write_result(episode_dir: Path, result: YouTubeResult) -> None:
     (episode_dir / RESULT_FILE).write_text(result.model_dump_json(indent=2))
 
@@ -363,6 +367,10 @@ def run_upload(plan: Plan, youtube=None, sleep: Callable[[float], None] = time.s
                env: dict[str, str] | None = None) -> YouTubeResult:
     result_path = plan.episode_dir / RESULT_FILE
     existing = YouTubeResult.model_validate(_read_json(result_path)) if result_path.exists() else None
+    run_id = (os.environ if env is None else env).get("PIPELINE_RUN_ID", "").strip()
+    if existing and not _same_run(existing, run_id):
+        log.warning("ignoring youtube_result.json from another run (%s); uploading afresh", existing.run_id)
+        existing = None
     if existing and not _pending(plan, existing):
         log.info("already uploaded: %s", existing.url)
         return existing
@@ -378,7 +386,7 @@ def run_upload(plan: Plan, youtube=None, sleep: Callable[[float], None] = time.s
         thumb = bool(plan.video.thumbnail) and _set_thumbnail(youtube, video_id, plan.video.thumbnail)
         result = YouTubeResult(
             video_id=video_id, url=_watch_url(video_id), privacy=plan.privacy,
-            thumbnail_set=thumb, uploaded_at=datetime.now(UTC).isoformat(timespec="seconds"))
+            thumbnail_set=thumb, run_id=run_id or None, uploaded_at=datetime.now(UTC).isoformat(timespec="seconds"))
         _write_result(plan.episode_dir, result)
         log.info("uploaded %s (%s)", result.url, plan.privacy)
 

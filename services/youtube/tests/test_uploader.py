@@ -166,6 +166,51 @@ def test_idempotent_skip(episode):
     assert yt.inserts == [] and result.video_id == "vid1"
 
 
+def run_in(d, yt, run_id=None):
+    env = {"PIPELINE_RUN_ID": run_id} if run_id else {}
+    plan = uploader.build_plan(d, env)
+    return uploader.run_upload(plan, youtube=yt, sleep=lambda _: None, env=env)
+
+
+def test_result_records_run_id(episode):
+    result = run_in(episode, FakeYouTube(), "exec-a")
+    assert result.run_id == "exec-a"
+    assert json.loads((episode / "youtube_result.json").read_text())["run_id"] == "exec-a"
+
+
+def test_same_run_id_skips(episode):
+    run_in(episode, FakeYouTube(), "exec-a")
+    yt = FakeYouTube()
+    assert run_in(episode, yt, "exec-a").video_id == "vid1" and yt.inserts == []
+
+
+def test_different_run_id_uploads_again(episode):
+    run_in(episode, FakeYouTube(), "exec-a")
+    yt = FakeYouTube()
+    result = run_in(episode, yt, "exec-b")
+    assert len(yt.inserts) == 1 and result.run_id == "exec-b"
+
+
+def test_legacy_result_without_run_id_is_stale_in_pipeline(episode):
+    run_in(episode, FakeYouTube())
+    yt = FakeYouTube()
+    run_in(episode, yt, "exec-a")
+    assert len(yt.inserts) == 1
+
+
+def test_local_run_without_run_id_keeps_skipping(episode):
+    run_in(episode, FakeYouTube())
+    yt = FakeYouTube()
+    assert run_in(episode, yt).run_id is None and yt.inserts == []
+
+
+def test_local_run_ignores_result_from_a_pipeline_run(episode):
+    run_in(episode, FakeYouTube(), "exec-a")
+    yt = FakeYouTube()
+    run_in(episode, yt)
+    assert len(yt.inserts) == 1
+
+
 def test_short_uploaded_with_suffix(episode):
     add_short(episode)
     yt = FakeYouTube()

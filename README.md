@@ -392,6 +392,23 @@ MCP_URL=http://127.0.0.1:8765/mcp uv run newsroom-agents run
 
 ---
 
+## Natural voices with Amazon Polly
+
+Kokoro stays the free default. For more natural anchors, set `TTS_PROVIDER=polly`: the generative engine
+voices Ruth (Maya) and Matthew (Leo) sound far more human. A daily four-minute show costs about $3 a
+month at $30 per million characters, and the free tier covers 100k generative characters a month for
+the first 12 months. Each build logs the characters sent and an estimated cost. Credentials come from
+the default AWS chain (no keys are stored here); the IAM identity needs `polly:SynthesizeSpeech`.
+
+Audition voices from AWS CloudShell before choosing:
+
+```bash
+aws polly describe-voices --engine generative --language-code en-US
+aws polly synthesize-speech --engine generative --voice-id Ruth --output-format mp3 --text "..." ruth.mp3
+```
+
+---
+
 ## Configuration
 
 Copy `.env.example` to `.env`. All settings are optional.
@@ -405,9 +422,10 @@ Copy `.env.example` to `.env`. All settings are optional.
 | `LLM_CALL_BUDGET` | `40` | Maximum LLM calls per episode |
 | `HUMAN_REVIEW` | `false` | Pause for approval when guardrails rewrite on-air copy (same as `--review`) |
 | `MCP_URL` | empty | Streamable-HTTP MCP endpoint for the agents; empty spawns the server over stdio |
-| `TTS_PROVIDER` | `kokoro` | Voice service: `kokoro` (Apache-2.0 voices), `say` (macOS preview only) or `silent` |
-| `ANCHOR_A_NAME` / `ANCHOR_A_VOICE` | `Maya` / `af_heart` | Any Kokoro voice |
-| `ANCHOR_B_NAME` / `ANCHOR_B_VOICE` | `Leo` / `am_michael` | Any Kokoro voice |
+| `TTS_PROVIDER` | `kokoro` | Voice service: `kokoro` (Apache-2.0 voices), `say` (macOS preview only), `polly` (Amazon Polly, opt-in and paid) or `silent` |
+| `ANCHOR_A_NAME` / `ANCHOR_A_VOICE` | `Maya` / `af_heart` | Any Kokoro voice; a Polly VoiceId (default `Ruth`) with `TTS_PROVIDER=polly` |
+| `ANCHOR_B_NAME` / `ANCHOR_B_VOICE` | `Leo` / `am_michael` | Any Kokoro voice; a Polly VoiceId (default `Matthew`) with `TTS_PROVIDER=polly` |
+| `POLLY_ENGINE` / `POLLY_REGION` | `generative` / `AWS_REGION`, then `us-east-1` | `generative`, `neural` or `long-form`; credentials come from the default boto3 chain |
 | `EMBEDDER` | `hashing` | `ollama` for `nomic-embed-text` |
 | `STORIES_PER_SHOW` | `5` | Upper bound; the agents or voice service may drop stories to fit |
 | `MAX_SECONDS` | `235` | Hard cap on episode length (under 4 minutes) |
@@ -592,7 +610,7 @@ flowchart LR
 - [ ] Durable LangGraph checkpoints (Postgres or DynamoDB) so failed runs resume
 - [ ] Viewer-question segment from YouTube comments
 - [ ] Licensed market-data provider
-- [ ] Premium voice provider (ElevenLabs/OpenAI TTS) behind the existing `TtsEngine` interface
+- [ ] More premium voice providers (ElevenLabs/OpenAI TTS; Amazon Polly is built in) behind the existing `TtsEngine` interface
 - [ ] Optional photoreal presenters through an AI-avatar provider
 - [ ] Music bed and per-episode intro sequence
 

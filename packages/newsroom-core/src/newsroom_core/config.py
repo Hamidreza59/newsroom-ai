@@ -105,6 +105,10 @@ class Settings:
     anchor_b_name: str = field(default_factory=lambda: _env("ANCHOR_B_NAME", "Leo"))
     anchor_b_voice: str = field(default_factory=lambda: _env("ANCHOR_B_VOICE", "am_michael"))
     kokoro_speed: float = field(default_factory=lambda: float(_env("KOKORO_SPEED", "1.05")))
+    polly_engine: str = field(default_factory=lambda: _env("POLLY_ENGINE", "generative"))
+    polly_region: str = field(
+        default_factory=lambda: _env("POLLY_REGION", "") or _env("AWS_REGION", "us-east-1")
+    )
 
     embedder: str = field(default_factory=lambda: _env("EMBEDDER", "hashing"))
     ollama_embed_model: str = field(

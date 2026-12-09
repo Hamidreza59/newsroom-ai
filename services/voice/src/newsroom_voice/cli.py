@@ -62,6 +62,10 @@ def cmd_build(args: argparse.Namespace) -> None:
             except ValueError:
                 sys.exit(f"{exc}: nothing left to cut")
     producer.write(episode, out_dir)
+    if usage := getattr(producer.tts, "usage", None):
+        info = usage()
+        log.info("tts usage: engine=%s characters=%d estimated_cost=$%.4f", info["tts_engine"],
+                 info["tts_characters"], info["estimated_cost_usd"])
     log.info("episode ready: %s (%.1fs, tts=%s)", out_dir,
              episode.duration_in_frames / episode.fps, producer.tts.name)
 
@@ -79,7 +83,7 @@ def main() -> None:
 
     build = sub.add_parser("build", help="turn package.json into episode.json and narration")
     build.add_argument("--date", help="show date YYYY-MM-DD (default: today, US/Eastern)")
-    build.add_argument("--tts", choices=["kokoro", "say", "silent"])
+    build.add_argument("--tts", choices=["kokoro", "polly", "say", "silent"])
     build.set_defaults(func=cmd_build)
     sub.add_parser("setup", help="download the free Kokoro voice models").set_defaults(
         func=cmd_setup)

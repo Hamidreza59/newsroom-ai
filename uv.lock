@@ -951,6 +951,7 @@ dependencies = [
     { name = "google-auth" },
     { name = "google-auth-oauthlib" },
     { name = "newsroom-core" },
+    { name = "truststore" },
 ]
 
 [package.metadata]
@@ -959,6 +960,7 @@ requires-dist = [
     { name = "google-auth", specifier = ">=2.35" },
     { name = "google-auth-oauthlib", specifier = ">=1.2" },
     { name = "newsroom-core", editable = "packages/newsroom-core" },
+    { name = "truststore", specifier = ">=0.10" },
 ]
 
 [[package]]

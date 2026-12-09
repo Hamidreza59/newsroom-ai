@@ -1,0 +1,63 @@
+name: pipeline-images
+
+on:
+  pull_request:
+    paths:
+      - "services/agents/**"
+      - "services/voice/**"
+      - "services/studio/**"
+      - "services/publisher/**"
+      - "services/youtube/**"
+      - "services/newsroom-mcp/**"
+      - "packages/**"
+      - "uv.lock"
+      - "package-lock.json"
+      - "pyproject.toml"
+      - ".github/workflows/pipeline-images.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-24.04-arm
+    outputs:
+      services: ${{ steps.diff.outputs.services }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          files=$(git diff --name-only "$BASE" "$GITHUB_SHA")
+          shared='^(packages/|uv\.lock$|package-lock\.json$|pyproject\.toml$|\.github/workflows/pipeline-images\.yml$)'
+          list=""
+          for svc in agents voice studio publisher youtube; do
+            extra="^services/$svc/"
+            [ "$svc" = agents ] && extra="^services/(agents|newsroom-mcp)/"
+            if echo "$files" | grep -Eq "$shared|$extra"; then list="$list\"$svc\","; fi
+          done
+          echo "services=[${list%,}]" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: changes
+    if: ${{ needs.changes.outputs.services != '[]' }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        service: ${{ fromJSON(needs.changes.outputs.services) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build ${{ matrix.service }} (no push)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: services/${{ matrix.service }}/Dockerfile
+          platforms: linux/arm64
+          push: false
+          cache-from: type=gha,scope=${{ matrix.service }}

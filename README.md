@@ -5,7 +5,7 @@
 ### A multi-agent AI newsroom that produces a daily animated markets, AI, tech & biotech news show
 
 **Live market data → AI/tech news → fact-checked two-anchor script → voices → broadcast-style video.**<br/>
-One command, under four minutes of video, ready for YouTube.<br/>
+One command, about five minutes of video, ready for YouTube.<br/>
 Built as independently deployable microservices in one monorepo.
 
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
@@ -54,13 +54,14 @@ Built as independently deployable microservices in one monorepo.
 ## What it does
 
 Every day, `newsroom-ai` produces an episode of **Bits & Bulls**, a short news show hosted by two
-original animated co-anchors, **Maya** and **Leo**:
+original animated co-anchors, **Maya** and **Leo**, plus **Theo**, a senior analyst who hosts a one-minute Deep Dive from his own studio:
 
 1. **Gathers** the closing numbers for the S&P 500, Nasdaq, Dow and an AI, big-tech and biotech
    watchlist, plus the last 30 hours of AI, technology and biotech news from RSS feeds (including
    STAT, Nature Biotechnology, BioPharma Dive and GEN) and Hacker News.
-2. **Edits** like a newsroom: eight cooperating agents, orchestrated with **LangGraph**, pick the
-   stories, write a natural two-person dialogue, add a cold-open hook, an "AI in 30 seconds"
+2. **Edits** like a newsroom: cooperating agents orchestrated with **LangGraph**: three specialist
+   desks (finance, AI, biotech) file in parallel, a deterministic assignment editor balances the
+   rundown, then the agents write a natural two-person dialogue, add a cold-open hook, an "AI in 30 seconds"
    explainer and a daily quiz, fact-check every number and name, and enforce a strict time budget.
 3. **Produces** the show: per-anchor voices, per-sentence captions, lip-sync tracks, an original
    synthesized "news alert" sting before each segment, chapters and sources for the YouTube
@@ -77,7 +78,7 @@ config change, not a rewrite.
 
 | | |
 |---|---|
-| 🤖 **Multi-agent LangGraph** | Eight single-purpose agents in a state graph with parallel branches, a bounded revision loop and a human-approval gate |
+| 🤖 **Multi-agent LangGraph** | Single-purpose agents in a state graph with parallel branches, a bounded revision loop and a human-approval gate |
 | ⚡ **Right-sized models** | Each agent declares a `fast` or `smart` tier; cheap models do constrained jobs that code can verify |
 | 🛡️ **Guardrails** | Prompt-injection hygiene, content policy, least-privilege tools, LLM budget + circuit breaker, PII redaction, audit log |
 | 🔌 **MCP-native** | All data and memory access goes through a Model Context Protocol server over stdio or streamable HTTP |
@@ -90,7 +91,9 @@ config change, not a rewrite.
 | 🎯 **Engagement segments** | Cold-open hook, "AI in 30 seconds" explainer from a vetted knowledge base, daily quiz with tomorrow's reveal |
 | 📱 **Auto Shorts** | A vertical 1080×1920 cut of the hook and top story, ≤ 58 s |
 | 👔 **Daily wardrobe** | Each anchor gets a different seeded outfit every episode |
-| ⏱️ **Hard 4-minute cap** | The agents estimate runtime and the voice service measures real audio, dropping the lowest-ranked story if needed |
+| ⏱️ **Hard 5-minute cap** | The agents estimate runtime and the voice service measures real audio, dropping the lowest-ranked story if needed |
+| 🧩 **Quiz with answers** | Each quiz is stored in memory; the next show reveals the previous answer with a one-line explanation (up to 7 days back, so Monday answers Friday), on air and on the website |
+| 🔬 **Theo's Deep Dive** | A third character in a separate analysis studio takes one story deeper for about 60 seconds, with a chart or three animated key points on his screen |
 | 💸 **$0 to run** | Local LLM and TTS; deterministic fallbacks keep the run going if the model fails |
 
 ---
@@ -117,7 +120,7 @@ flowchart LR
 
     subgraph MCP["newsroom MCP server · Python"]
         T1[get_market_snapshot]
-        T2[get_ai_tech_news]
+        T2[get_desk_news]
         T3[get_article_details]
         T4[search_news_archive]
         T5[search_style_guide]
@@ -129,12 +132,14 @@ flowchart LR
     end
 
     subgraph Agents["Agents · LangGraph state graph"]
-        S[News Scout] --> W[Scriptwriter]
+        FD[Finance desk] & AD[AI desk] & BD[Bio desk] --> AE[Assignment editor]
+        AE --> W[Scriptwriter]
+        AE --> DD[Deep Dive ⭐]
         A[Market Analyst] --> W
         W --> HK["Hook Writer ⚡"]
         W --> EX[Explainer]
         W --> QZ["Quiz Master ⚡"]
-        HK & EX & QZ --> E{Editor}
+        HK & EX & QZ & DD --> E{Editor}
         E -- "issues → revise (≤2)" --> W
         E -- approved --> K[Package]
         K --> G{{Human review gate}}
@@ -192,24 +197,26 @@ the types. After changing a model, run `make contracts`.
 
 ### The agents
 
-The orchestrator (`services/agents/.../pipeline.py`) is a **LangGraph `StateGraph`**. Market and Scout run in
-parallel, the three segment agents run in parallel after the Scriptwriter, the Editor's feedback
+The orchestrator (`services/agents/.../pipeline.py`) is a **LangGraph `StateGraph`**. The finance, AI and bio desks and the Market Analyst run in
+parallel, the assignment editor joins the desks, the three segment agents run in parallel after the Scriptwriter, the Editor's feedback
 loops back through a conditional edge (at most two rounds), and an optional `interrupt` asks a
 human to approve episodes where guardrails had to rewrite on-air copy. Agents exchange typed
 Pydantic objects through the graph state. Run `uv run newsroom-agents graph` to print the live graph.
 
 | Agent | Tier | Responsibility |
 |---|:---:|---|
-| **News Scout** | 🧠 smart | Screens ~25 candidates (content policy, injection hygiene), drops repeats via RAG, flags follow-ups, picks the top stories, enriches them with publisher descriptions |
+| **Finance / AI / Bio desks** | 🧠 smart | One call each over only their beat's stories (`get_desk_news`): screen for policy and injection, file 2 or 3 top stories with source URLs taken only from tool results and a grounded two-sentence "why it matters" |
+| **Assignment Editor** | 🔧 rules | Picks `STORIES_PER_SHOW` with at least one per desk, skips repeats and flags follow-ups via the coverage archive, orders the rundown so no desk repeats back to back, enriches with publisher descriptions |
+| **Deep Dive (Theo)** | 🧠 smart | One call: takes the most important desk story (preferring one outside the rundown), pulls RAG context and article details, writes 140 to 170 words (what happened, why it matters, what to watch), with "This isn't financial advice." on markets stories |
 | **Market Analyst** | 🧠 smart | Writes the markets dialogue from a verified fact sheet |
-| **Scriptwriter** | 🧠 smart | Writes each story as a two-anchor dialogue, plus the open and sign-off, guided by the retrieved style guide |
+| **Scriptwriter** | 🧠 smart | Writes the stories as two-anchor dialogue in at most three batched calls, plus the open, sign-off and the handoff to Theo, guided by the retrieved style guide |
 | **Hook Writer** | ⚡ fast | Writes the 5-second cold open from the top story and the biggest market move |
 | **Explainer** | 🧠 smart | Picks a concept tied to today's news from a curated knowledge base and explains it in about 30 seconds |
 | **Quiz Master** | ⚡ fast | Writes a multiple-choice question about today's news; reveals the last show's answer from memory |
 | **Feature Writer** | 🧠 smart | Weekly (`newsroom-agents weekly`): picks an unused topic from the knowledge base, ties it to the week's news, and writes the "AI Innovation" explainer article for the website, with grounding, language and PII checks and a deterministic fallback |
 | **Editor** | 🔧 rules | Numbers, grounding, attribution, advice and hype filters, PII redaction, on-screen limits |
 | **Packager** | 🔧 rules | Estimates runtime, trims to the time budget in priority order, writes `package.json` and `script.md` |
-| **Producer** (voice service) | 🔧 rules | Voices, stings, captions, lip-sync, measured 4-minute cap, chapters, the Short's clip plan, disclosures |
+| **Producer** (voice service) | 🔧 rules | Voices, stings, captions, lip-sync, measured 5-minute cap, chapters, the Short's clip plan, disclosures |
 
 Every LLM call has a deterministic fallback, so a slow or confused model degrades the copy but never
 breaks the daily run. See **[docs/AGENTIC_PRINCIPLES.md](docs/AGENTIC_PRINCIPLES.md)** for how
@@ -246,6 +253,7 @@ Claude Desktop or any other MCP client.
 |---|---|
 | `get_market_snapshot` | Index and watchlist closes with one-month history |
 | `get_ai_tech_news` | De-duplicated, ranked AI/tech stories from the last N hours |
+| `get_desk_news` | One beat's stories (`finance`, `ai` or `bio`) from the last N hours, best first |
 | `get_site_news` | All tagged stories (`ai`, `tech`, `biotech`, `markets`, `ai-finance`), including markets-only items, for the website |
 | `get_price_history` | Daily closes for an index or watchlist symbol over 1mo, 6mo or 1y |
 | `get_article_details` | Publisher name and official description from page metadata (grounding) |
@@ -304,6 +312,13 @@ React), so there are no stock assets and nothing to license.
   (numbers, "record", "launch", "surge"…) trigger a hand gesture and a stronger nod. Listeners smile,
   turn toward the speaker and glance down at their notes; both anchors blink, breathe and shift in
   their chairs.
+- **Analysis studio:** Theo's Deep Dive plays in a separate warm-lit set (bookshelves, pendant lamps, a round
+  table) with a large screen beside him showing the story's price chart or three animated key points.
+  A wipe cuts from the news desk after the handoff line and back for the quiz. Theo is built like the
+  anchors (blinks, breathing, lip-sync, delivery gestures) with glasses and a beard of his own.
+- **Show open:** an identical ~6 s title sequence before the desk: the pixel bull assembles, the wordmark and
+  date land on a final hit, then a wipe to the studio. The music is an original sting synthesized in code
+  (`scripts/gen_intro_sting.py` writes `brand/audio/intro-sting.wav`); set `INTRO_MUSIC_PATH` to use a licensed track instead.
 - **Graphics:** animated index cards, a one-month chart, top movers, story cards, news-alert
   bumpers, a scrolling ticker and speaker-tagged lower thirds.
 - **Thumbnail:** a separate 1280×720 composition highlighting the day's biggest mover.
@@ -395,7 +410,7 @@ MCP_URL=http://127.0.0.1:8765/mcp uv run newsroom-agents run
 ## Natural voices with Amazon Polly
 
 Kokoro stays the free default. For more natural anchors, set `TTS_PROVIDER=polly`: the generative engine
-voices Ruth (Maya) and Matthew (Leo) sound far more human. A daily four-minute show costs about $3 a
+voices Ruth (Maya), Matthew (Leo) and Stephen (Theo) sound far more human. A daily five-minute show costs about $4 a
 month at $30 per million characters, and the free tier covers 100k generative characters a month for
 the first 12 months. Each build logs the characters sent and an estimated cost. Credentials come from
 the default AWS chain (no keys are stored here); the IAM identity needs `polly:SynthesizeSpeech`.
@@ -425,10 +440,12 @@ Copy `.env.example` to `.env`. All settings are optional.
 | `TTS_PROVIDER` | `kokoro` | Voice service: `kokoro` (Apache-2.0 voices), `say` (macOS preview only), `polly` (Amazon Polly, opt-in and paid) or `silent` |
 | `ANCHOR_A_NAME` / `ANCHOR_A_VOICE` | `Maya` / `af_heart` | Any Kokoro voice; a Polly VoiceId (default `Ruth`) with `TTS_PROVIDER=polly` |
 | `ANCHOR_B_NAME` / `ANCHOR_B_VOICE` | `Leo` / `am_michael` | Any Kokoro voice; a Polly VoiceId (default `Matthew`) with `TTS_PROVIDER=polly` |
+| `ANCHOR_C_NAME` / `ANCHOR_C_VOICE` | `Theo` / `bm_george` | Theo's Deep Dive voice; any Kokoro voice, or a Polly VoiceId (default `Stephen`, generative) with `TTS_PROVIDER=polly` |
 | `POLLY_ENGINE` / `POLLY_REGION` | `generative` / `AWS_REGION`, then `us-east-1` | `generative`, `neural` or `long-form`; credentials come from the default boto3 chain |
 | `EMBEDDER` | `hashing` | `ollama` for `nomic-embed-text` |
 | `STORIES_PER_SHOW` | `5` | Upper bound; the agents or voice service may drop stories to fit |
-| `MAX_SECONDS` | `235` | Hard cap on episode length (under 4 minutes) |
+| `INTRO_MUSIC_PATH` | empty | Replace the built-in show-open sting with your own audio file (capped at 12 s) |
+| `MAX_SECONDS` | `300` | Hard cap on episode length (5 minutes) |
 | `SHOW_NAME` | `Bits & Bulls` | Used on screen, in the script and in metadata |
 
 **Bedrock.** Set `LLM_PROVIDER=bedrock` and copy model ids (inference-profile ids such as
@@ -445,7 +462,7 @@ Each run writes to `out/<YYYY-MM-DD>/`:
 
 | File | Description |
 |---|---|
-| `video.mp4` | 1920×1080 H.264 at 30 fps, under 4 minutes |
+| `video.mp4` | 1920×1080 H.264 at 30 fps, under 5 minutes |
 | `short.mp4` / `short.json` | 1080×1920 YouTube Short (≤ 58 s) and its title and description |
 | `thumbnail.png` | 1280×720 YouTube thumbnail |
 | `youtube.json` | Title, description with chapters, sources and disclosures, and tags |
@@ -518,7 +535,7 @@ newsroom-ai/
 │   │   └── src/newsroom_mcp/      server.py · data/ (market, RSS + Hacker News) · rag/ (store, style guide, explainers)
 │   ├── agents/                    LangGraph newsroom → package.json + script.md
 │   │   └── src/newsroom_agents/   pipeline.py · weekly.py · estimate.py · guardrails.py · llm.py · observability.py · cli.py
-│   │       └── agents/            scout · analyst · scriptwriter · segments (hook, explainer, quiz) · feature · editor
+│   │       └── agents/            desks · assignment · deep_dive · analyst · scriptwriter · segments (hook, explainer, quiz) · feature · editor
 │   ├── voice/                     package.json → episode.json, narration, captions
 │   │   └── src/newsroom_voice/    producer.py · tts.py · sfx.py · speech.py · cli.py
 │   ├── publisher/                 episode → website post and feed
@@ -631,7 +648,7 @@ flowchart LR
 
 ## License and credits
 
-Released under the [MIT License](LICENSE). The *Bits & Bulls* name, the Maya and Leo characters,
+Released under the [MIT License](LICENSE). The *Bits & Bulls* name, the Maya, Leo and Theo characters,
 the set design and the sound effects are original to this project.
 
 Built with

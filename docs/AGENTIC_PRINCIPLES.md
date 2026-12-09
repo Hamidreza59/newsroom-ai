@@ -5,7 +5,7 @@ names the concrete mechanism that implements it and where to find it in the code
 
 | # | Principle | How it is implemented | Where |
 |---|---|---|---|
-| 1 | **Single responsibility** | Eight agents, each with one job and a typed input/output contract | `agents/` |
+| 1 | **Single responsibility** | Agents, each with one job and a typed input/output contract | `agents/` |
 | 2 | **Explicit orchestration** | A LangGraph `StateGraph`: parallel branches, a join, a bounded loop, an approval gate | `agents/pipeline.py` |
 | 3 | **Right-sized models** | Every agent declares a tier; a router maps `fast` / `smart` to different models per provider | `agents/llm.py` · `LlmRouter` |
 | 4 | **Structured outputs** | LangChain `with_structured_output` against Pydantic schemas, with automatic retries | `agents/llm.py` · `newsroom_core/models.py` |
@@ -14,7 +14,7 @@ names the concrete mechanism that implements it and where to find it in the code
 | 7 | **Content policy** | Explicit, graphic, self-harm and hate topics are excluded before any model sees them | `agents/guardrails.py` · `policy_violation` |
 | 8 | **Grounding** | Names and numbers on air must appear in the source or the fact sheet | `agents/agents/editor.py` |
 | 9 | **Verification in code** | Market numbers, quiz answers and attribution are checked deterministically, not by an LLM | `agents/agents/editor.py` · `QuizMaster.validate` |
-| 10 | **Bounded autonomy** | At most two revision rounds; per-run LLM budget; hard 4-minute cap | `agents/pipeline.py` · `estimate.py` · `voice/producer.py` |
+| 10 | **Bounded autonomy** | At most two revision rounds; per-run LLM budget; hard 5-minute cap | `agents/pipeline.py` · `estimate.py` · `voice/producer.py` |
 | 11 | **Graceful degradation** | Every LLM step has a deterministic fallback; a circuit breaker switches to them after repeated failures | `Agent.ask` · `_Metered` |
 | 12 | **Human in the loop** | If guardrails had to rewrite on-air copy, the graph `interrupt`s for approval (`--review`) | `agents/pipeline.py` · `review_gate` |
 | 13 | **Memory with scope** | RAG archive limited to a 7-day window; segment memory for explainers and quizzes | `newsroom_mcp/rag/store.py` · MCP tools |
@@ -30,7 +30,9 @@ names the concrete mechanism that implements it and where to find it in the code
 
 | Agent | Tier | Tools (allowlist) | Fallback |
 |---|---|---|---|
-| News Scout | smart | `get_ai_tech_news`, `search_news_archive`, `get_article_details` | rank by score with de-duplication |
+| Finance / AI / Bio desks | smart | `get_desk_news` | top stories by score with de-duplication |
+| Assignment Editor | rules | `search_news_archive`, `get_article_details` | deterministic, no LLM |
+| Deep Dive | smart | `search_explainers`, `search_news_archive`, `get_article_details`, `search_style_guide` | source-only template |
 | Market Analyst | smart | `search_style_guide` | fact-sheet template |
 | Scriptwriter | smart | `search_style_guide` | source-only copy |
 | Hook Writer | **fast** | `search_style_guide` | headline + biggest mover |
@@ -50,10 +52,12 @@ the same split cuts cost without changing any agent.
 ```mermaid
 flowchart TD
     START((start)) --> market
-    market --> scout & analyst
-    scout & analyst --> writer
+    market --> finance_desk & ai_desk & bio_desk & analyst
+    finance_desk & ai_desk & bio_desk --> assignment
+    assignment & analyst --> writer
+    assignment --> deep_dive
     writer --> hook & explainer & quiz
-    hook & explainer & quiz --> editor
+    hook & explainer & quiz & deep_dive --> editor
     editor -. issues, ≤2 rounds .-> revise --> editor
     editor -. clean or limit .-> finalize
     finalize --> package --> review_gate --> publish --> END((end))
@@ -65,7 +69,7 @@ Generate the live version with `uv run newsroom-agents graph`.
 
 ```mermaid
 flowchart LR
-    W[Web text] -->|sanitize + policy| S[News Scout]
+    W[Web text] -->|sanitize + policy| S[Desks]
     S -->|"&lt;source&gt; data only"| L[LLM agents]
     L -->|scoped tools + budget| M[MCP server]
     L --> E[Editor: numbers, grounding, advice, PII]

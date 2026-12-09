@@ -8,6 +8,13 @@ export function Quiz({ quiz }: { quiz: EpisodeQuiz }) {
   return (
     <section aria-labelledby="quiz-heading" className="card p-6">
       <div className="eyebrow cat-text mb-2" style={{ ["--cat" as string]: "var(--gold)" }}>Daily quiz</div>
+      {quiz.previous && (
+        <p className="mb-4 rounded-lg border border-up bg-up/10 px-4 py-3 text-sm">
+          <strong>Last time:</strong> {quiz.previous.question}{" "}
+          <strong>Answer: {quiz.previous.answer}.</strong>{" "}
+          {quiz.previous.explanation && <span className="text-muted">{quiz.previous.explanation}</span>}
+        </p>
+      )}
       <h2 id="quiz-heading" className="text-lg font-semibold">{quiz.question}</h2>
       <ul className="mt-4 grid gap-2 sm:grid-cols-3">
         {quiz.options.map((o, i) => (

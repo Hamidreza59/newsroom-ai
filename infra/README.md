@@ -72,7 +72,7 @@ The YouTube credentials are SecureString parameters created by hand (see `servic
 | Context | Default | Meaning |
 |---|---|---|
 | `bedrockModel` | cdk.json (`us.anthropic.claude-haiku-4-5-20251001-v1:0`) | Bedrock model or inference profile id for the agents (`BEDROCK_MODEL`); required for live runs |
-| `bedrockFastModel` | cdk.json (`qwen.qwen3-coder-next`) | Cheaper model for fast steps (`BEDROCK_FAST_MODEL`) |
+| `bedrockFastModel` | cdk.json (`qwen.qwen3-vl-235b-a22b`) | Cheaper model for fast steps (`BEDROCK_FAST_MODEL`) |
 | `ttsProvider` | `polly` | `TTS_PROVIDER` for the voice task |
 | `youtubePrivacy` | `private` | `private`, `unlisted` or `public` |
 | `pipelineMode` | `demo` (cdk.json) | `demo` runs offline mock providers with silent audio and no YouTube step (the mock episode is published only under `demo/` in the bucket, never the live `out/` prefix, and the demo publisher role cannot write `out/`); `live` is the real chain. `live` without `bedrockModel` fails at synth |

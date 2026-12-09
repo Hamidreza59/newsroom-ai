@@ -33,7 +33,7 @@ function ico(entries) {
 
 write(pub, "icon.svg", markSvg(64));
 write(pub, "favicon.ico", ico(await Promise.all([16, 32].map(async (size) => ({ size, data: await png(markSvg(size), size, size) })))));
-const apple = svgDoc(180, 180, bullBody(110, 90, 90), NAVY);
+const apple = svgDoc(180, 180, bullBody(150, 90, 90), NAVY);
 write(pub, "apple-touch-icon.png", await png(apple, 180, 180));
 
 const og = svgDoc(
@@ -46,7 +46,7 @@ const og = svgDoc(
 );
 write(pub, "og-image.png", await png(og, 1200, 630));
 
-write(brandDir, "youtube-avatar.png", await png(svgDoc(800, 800, bullBody(440, 400, 400), NAVY), 800, 800));
+write(brandDir, "youtube-avatar.png", await png(svgDoc(800, 800, bullBody(560, 400, 400), NAVY), 800, 800));
 const banner = svgDoc(
   2560,
   1440,

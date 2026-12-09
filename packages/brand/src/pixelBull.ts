@@ -1,26 +1,30 @@
 export const pixelBull = [
-  "X.............X",
-  "X.............X",
-  "XX...........XX",
-  ".XXXXXXXXXXXXX.",
-  "..XXXXXXXXXXX..",
-  "XX.XX.XXX.XX.XX",
-  "...XXXXXXXXX...",
-  "....XXXXXXX....",
-  "...XXXXXXXXX...",
-  "...XXXXXXXXX...",
-  "...XX.XGX.XX...",
-  "....XXXXXXX....",
+  "................",
+  "................",
+  "..X..........G..",
+  "..XX........XX..",
+  "...XX......XX...",
+  "....XXXXXXXX....",
+  "....XXXXXXXX....",
+  "....XX.XX.XX....",
+  "....XXXXXXXX....",
+  "....XXXXXXXX....",
+  "...XXXXXXXXXX...",
+  "...XXX.XX.XXX...",
+  "...XXXXXXXXXX...",
+  "....XXXXXXXX....",
+  "................",
+  "................",
 ] as const;
 
-export const PIXEL_BULL_CELL = 2.6;
 export const PIXEL_BULL_COLS = pixelBull[0].length;
 export const PIXEL_BULL_ROWS = pixelBull.length;
 
 const GOLD = "#FFC53D";
 const GREEN = "#2BD97C";
+const NAVY = "#060A1A";
 
-export function pixelBullRects(cell: number, ox = 0, oy = 0) {
+export function pixelBullRects(cell = 1, ox = 0, oy = 0) {
   const rects: { x: number; y: number; w: number; fill: string }[] = [];
   pixelBull.forEach((row, r) =>
     [...row].forEach((ch, c) => {
@@ -31,15 +35,13 @@ export function pixelBullRects(cell: number, ox = 0, oy = 0) {
 }
 
 export function pixelBullSvgBody(cell: number, ox = 0, oy = 0) {
-  return `<g shape-rendering="crispEdges">` + pixelBullRects(cell, ox, oy)
-    .map((r) => `<rect x="${r.x}" y="${r.y}" width="${r.w + 0.06}" height="${r.w + 0.06}" fill="${r.fill}"/>`)
-    .join("") + "</g>";
+  const rects = pixelBullRects(cell, ox, oy)
+    .map((r) => `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.w}" fill="${r.fill}"/>`)
+    .join("");
+  return `<g shape-rendering="crispEdges">${rects}</g>`;
 }
 
 export function markSvg(size = 64, tile = true) {
-  const cell = PIXEL_BULL_CELL;
-  const ox = (52 - PIXEL_BULL_COLS * cell) / 2;
-  const oy = (52 - PIXEL_BULL_ROWS * cell) / 2;
-  const bg = tile ? `<rect x="1" y="1" width="50" height="50" rx="14" fill="#060A1A" stroke="#FFC53D" stroke-opacity="0.35" stroke-width="1"/>` : "";
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 52 52" shape-rendering="crispEdges">${bg}${pixelBullSvgBody(cell, ox, oy)}</svg>`;
+  const bg = tile ? `<rect width="16" height="16" rx="3.5" fill="${NAVY}"/>` : "";
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 16 16">${bg}${pixelBullSvgBody(1)}</svg>`;
 }

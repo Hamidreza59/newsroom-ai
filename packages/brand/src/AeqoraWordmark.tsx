@@ -1,5 +1,5 @@
 import React from "react";
-import { aeqoraPaths, aeqoraStrokeWidth, aeqoraViewBox } from "./aeqora";
+import { aeqoraPaths, aeqoraWidth, aeqoraStrokeWidth, aeqoraViewBox } from "./aeqora";
 
 export interface AeqoraWordmarkProps {
   height?: number;
@@ -12,7 +12,7 @@ export const AeqoraWordmark: React.FC<AeqoraWordmarkProps> = ({ height = 20, col
     role="img"
     aria-label={title}
     height={height}
-    width={(height * 152) / 42}
+    width={(height * aeqoraWidth) / 42}
     viewBox={aeqoraViewBox}
     fill="none"
     stroke={color}

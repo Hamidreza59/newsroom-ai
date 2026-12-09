@@ -5,11 +5,12 @@ import json
 from pydantic.json_schema import models_json_schema
 
 from newsroom_core.config import ROOT
-from newsroom_core.models import Episode
+from newsroom_core.models import Episode, YouTubeResult
 from newsroom_core.site import SITE_MODELS
 
 EPISODE_SCHEMA_PATH = ROOT / "packages" / "contracts" / "episode.schema.json"
 SITE_SCHEMA_PATH = ROOT / "packages" / "contracts" / "site.schema.json"
+YOUTUBE_RESULT_SCHEMA_PATH = ROOT / "packages" / "contracts" / "youtube_result.schema.json"
 
 
 def _strip_titles(node):
@@ -35,5 +36,12 @@ def site_schema_json() -> str:
     """JSON Schema of every website response model, under `$defs`."""
     _, schema = models_json_schema(
         [(m, "serialization") for m in SITE_MODELS], by_alias=True, title="Newsroom site API")
+    _strip_titles(schema)
+    return json.dumps(schema, indent=2, sort_keys=True) + "\n"
+
+
+def youtube_result_schema_json() -> str:
+    """JSON Schema of youtube_result.json, written by the YouTube uploader."""
+    schema = YouTubeResult.model_json_schema()
     _strip_titles(schema)
     return json.dumps(schema, indent=2, sort_keys=True) + "\n"

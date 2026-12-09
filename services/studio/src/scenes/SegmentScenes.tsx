@@ -120,14 +120,28 @@ export const QuizScene: React.FC<{ scene: Scene }> = ({ scene }) => {
           </div>
         </div>
         {showReveal ? (
-          <div style={{ marginTop: 70, textAlign: "center", opacity: reveal(frame, 4) }}>
-            <div style={{ fontFamily: body, fontSize: 34, color: color.muted, fontWeight: 600 }}>Last show's answer</div>
-            <div style={{ marginTop: 30, display: "inline-block", padding: "26px 56px", borderRadius: 26,
+          <div style={{ marginTop: 40, textAlign: "center", opacity: reveal(frame, 4) }}>
+            <div style={{ fontFamily: body, fontSize: 32, color: color.muted, fontWeight: 600 }}>
+              Last time we asked
+            </div>
+            {scene.revealQuestion && (
+              <div style={{ marginTop: 12, fontFamily: display, fontSize: 44, color: color.text, fontWeight: 600,
+                            lineHeight: 1.15 }}>
+                {scene.revealQuestion}
+              </div>
+            )}
+            <div style={{ marginTop: 28, display: "inline-block", padding: "22px 52px", borderRadius: 26,
                           background: `${color.up}22`, border: `4px solid ${color.up}`, fontFamily: display,
-                          fontSize: 80, fontWeight: 700, color: color.text,
+                          fontSize: 66, fontWeight: 700, color: color.text,
                           transform: `scale(${spring({ frame: frame - 10, fps, config: { damping: 10 } })})` }}>
               ✓ {scene.reveal}
             </div>
+            {scene.revealNote && (
+              <div style={{ marginTop: 22, fontFamily: body, fontSize: 30, color: color.muted, fontWeight: 500,
+                            lineHeight: 1.3, opacity: reveal(frame, 34) }}>
+                {scene.revealNote}
+              </div>
+            )}
           </div>
         ) : (
           <>

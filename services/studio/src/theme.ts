@@ -19,7 +19,8 @@ export const layout = {
   screen: { x: 462, y: 112, w: 996 },
 } as const;
 
-export const anchorColor = (id: "a" | "b") => (id === "a" ? color.ai : color.gold);
+export const anchorColor = (id: "a" | "b" | "c") =>
+  id === "a" ? color.ai : id === "b" ? color.gold : color.teal;
 
-export const categoryColor = (c: "AI" | "Tech" | "Biotech" | null) =>
-  c === "AI" ? color.ai : c === "Biotech" ? color.bio : color.tech;
+export const categoryColor = (c: "AI" | "Tech" | "Biotech" | "Markets" | null) =>
+  c === "AI" ? color.ai : c === "Biotech" ? color.bio : c === "Markets" ? color.gold : color.tech;

@@ -129,7 +129,12 @@ def redact_pii(text: str) -> tuple[str, int]:
 # ---- 3. tools: least privilege -------------------------------------------------------------------
 
 TOOL_POLICY: dict[str, set[str]] = {
-    "news-scout": {"get_ai_tech_news", "search_news_archive", "get_article_details"},
+    "finance-desk": {"get_desk_news"},
+    "ai-desk": {"get_desk_news"},
+    "bio-desk": {"get_desk_news"},
+    "assignment-editor": {"search_news_archive", "get_article_details"},
+    "deep-dive": {"search_explainers", "search_news_archive", "get_article_details",
+                  "search_style_guide"},
     "market-analyst": {"search_style_guide"},
     "scriptwriter": {"search_style_guide"},
     "hook-writer": {"search_style_guide"},

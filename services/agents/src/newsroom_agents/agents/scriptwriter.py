@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import re
 from datetime import date
 
@@ -10,12 +11,15 @@ from newsroom_core.models import (
     NewsItem,
     NewsSegment,
     ShowScript,
+    StoryBatch,
+    StoryBatchItem,
     StoryCopy,
 )
 
 from newsroom_agents.agents.base import Agent
 from newsroom_agents.guardrails import UNTRUSTED_NOTICE, as_data
 
+MAX_STORY_CALLS = 3
 SENTENCE_RE = re.compile(r"(?<=[.!?])\s+")
 
 
@@ -31,31 +35,66 @@ def lead_for(index: int) -> str:
 class Scriptwriter(Agent):
     role = "scriptwriter"
 
-    async def write_story(self, item: NewsItem, index: int, feedback: str = "") -> NewsSegment:
+    async def write_story(self, item: NewsItem, index: int, feedback: str = "",
+                          note: str = "") -> NewsSegment:
+        return (await self._write_batch([item], index, {item.id: note} if note else {},
+                                        feedback))[0]
+
+    async def write_stories(self, items: list[NewsItem], notes: dict[str, str] | None = None,
+                            ) -> list[NewsSegment]:
+        """All stories in at most MAX_STORY_CALLS LLM calls."""
+        size = max(1, math.ceil(len(items) / MAX_STORY_CALLS))
+        out: list[NewsSegment] = []
+        for start in range(0, len(items), size):
+            self.log.info("writing stories %d-%d", start + 1, min(start + size, len(items)))
+            out += await self._write_batch(items[start:start + size], start, notes or {})
+        return out
+
+    async def _write_batch(self, items: list[NewsItem], first: int, notes: dict[str, str],
+                           feedback: str = "") -> list[NewsSegment]:
         guide = await self.style("story length attribution follow-up on-screen text", k=3)
-        lead = lead_for(index)
-        co = "b" if lead == "a" else "a"
-        lead_name, co_name = self.anchors[lead], self.anchors[co]
         system = (
             f"You write news copy for '{self.show_name}'.\n{self.cast()}\n"
             f"Style rules:\n{guide}\n"
-            f"Write 2 or 3 dialogue lines, 35 to 55 words in total. {lead_name} (speaker "
-            f"\"{lead}\") reports the story and names the outlet. {co_name} (speaker \"{co}\") "
-            "adds one short reaction or question, at most 12 words, with no new facts. "
-            f"{lead_name} may answer in one short line, only from the material. "
-            "STRICT: every fact must come from the title or summary given. Do not add "
-            "background, dates, people, reasons or numbers that are not in the material; if the "
-            "material is thin, write less. Headline: max 55 characters. Points: exactly 3 short "
-            "fragments, max 70 characters each, also only from the material. " + UNTRUSTED_NOTICE
-        )
-        user = as_data("source", (
-            f"Outlet: {item.source}\nCategory: {item.category}\nTitle: {item.title}\n"
-            f"Summary: {item.summary or '(no summary, use the title only)'}"
-        )) + f"\nFollow-up to a story covered earlier this week: {'yes' if item.follow_up else 'no'}"
+            "Write every story listed, in order, as 2 or 3 dialogue lines, 35 to 55 words in "
+            "total. The lead anchor named for the story reports it and names the outlet. The other "
+            "anchor adds one short reaction or question, at most 12 words, with no new facts. The "
+            "lead may answer in one short line, only from the material. "
+            "STRICT: every fact must come from that story's title, summary or desk note. Do not "
+            "add background, dates, people, reasons or numbers that are not in the material; if the "
+            "material is thin, write less. Never mix facts between stories. Headline: max 55 "
+            "characters. Points: exactly 3 short fragments, max 70 characters each, also only from "
+            "the material. Return one entry per story with its story_id exactly as given. "
+            + UNTRUSTED_NOTICE)
+        blocks = []
+        for n, item in enumerate(items):
+            lead = lead_for(first + n)
+            co = "b" if lead == "a" else "a"
+            blocks.append(as_data("source", (
+                f"story_id: {item.id}\nLead anchor: {self.anchors[lead]} (speaker \"{lead}\"); "
+                f"other anchor: {self.anchors[co]} (speaker \"{co}\")\n"
+                f"Outlet: {item.source}\nCategory: {item.category}\nTitle: {item.title}\n"
+                f"Summary: {item.summary or '(no summary, use the title only)'}"
+                + (f"\nDesk note: {notes[item.id]}" if notes.get(item.id) else "")))
+                + f"\nFollow-up to a story covered earlier this week: "
+                  f"{'yes' if item.follow_up else 'no'}")
+        user = "\n\n".join(blocks)
         if feedback:
             user += f"\n\nThe editor rejected your previous draft. Fix these issues:\n{feedback}"
-        copy = await self.ask(system, user, StoryCopy, lambda: self.fallback_story(item, index))
-        return self.segment(item, copy)
+        batch = await self.ask(system, user, StoryBatch, lambda: StoryBatch(stories=[
+            StoryBatchItem(story_id=i.id, **self.fallback_story(i, first + n).model_dump())
+            for n, i in enumerate(items)]))
+        by_id = {c.story_id: c for c in batch.stories}
+        segments = []
+        for n, item in enumerate(items):
+            copy = by_id.get(item.id)
+            if copy is None:
+                self.guard.add("output", "story_missing_from_batch", "warn", self.role, item.title)
+                segments.append(self.segment(item, self.fallback_story(item, first + n)))
+            else:
+                segments.append(self.segment(item, StoryCopy(
+                    headline=copy.headline, points=copy.points, lines=copy.lines)))
+        return segments
 
     @staticmethod
     def segment(item: NewsItem, copy: StoryCopy) -> NewsSegment:
@@ -85,14 +124,17 @@ class Scriptwriter(Agent):
             system, user, BookendCopy, lambda: self.fallback_bookends(market, stories, show_date)
         )
 
-    async def run(self, market: MarketBrief, items: list[NewsItem], show_date: date) -> ShowScript:
-        stories = []
-        for i, item in enumerate(items):
-            self.log.info("writing story: %s", item.title[:60])
-            stories.append(await self.write_story(item, i))
+    def handoff(self, show_date: date) -> list[Line]:
+        """The anchor on duty (alternating by date) hands over to the analyst."""
+        lead = "a" if show_date.toordinal() % 2 == 0 else "b"
+        return [Line(speaker=lead, text=f"Now let's see what {self.anchors['c']} has for us today.")]
+
+    async def run(self, market: MarketBrief, items: list[NewsItem], show_date: date,
+                  notes: dict[str, str] | None = None) -> ShowScript:
+        stories = await self.write_stories(items, notes)
         bookends = await self.write_bookends(market, stories, show_date)
         return ShowScript(intro=bookends.intro, market=market, stories=stories,
-                          outro=bookends.outro)
+                          outro=bookends.outro, handoff=self.handoff(show_date))
 
     def fallback_story(self, item: NewsItem, index: int) -> StoryCopy:
         lead = lead_for(index)

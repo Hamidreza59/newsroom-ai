@@ -15,11 +15,19 @@ from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 from googleapiclient.http import MediaFileUpload
-from newsroom_core.models import YouTubeResult
+from newsroom_core.models import PlaylistEntry, YouTubeResult
 
 log = logging.getLogger("newsroom_youtube")
 
 UPLOAD_SCOPE = "https://www.googleapis.com/auth/youtube.upload"
+FORCE_SSL_SCOPE = "https://www.googleapis.com/auth/youtube.force-ssl"
+SCOPES = [UPLOAD_SCOPE, FORCE_SSL_SCOPE]
+REAUTH_HINT = ("re-run `newsroom-youtube auth` and update /newsroom/youtube/refresh_token in "
+               "SSM Parameter Store")
+DEFAULT_PLAYLIST = "Bits & Bulls — Daily Market Wrap"
+DEFAULT_SHORTS_PLAYLIST = "Bits & Bulls Shorts"
+TOPIC_PREFIX = "Bits & Bulls"
+PLAYLIST_DESCRIPTION = "Daily AI-produced market and tech news from Bits & Bulls, by Aeqora LLC (aeqora.ai)."
 TOKEN_URI = "https://oauth2.googleapis.com/token"
 PRIVACIES = ("private", "unlisted", "public")
 DEFAULT_CATEGORY = "25"
@@ -55,6 +63,9 @@ class Plan:
     synthetic: bool
     video: VideoSpec
     short: VideoSpec | None
+    captions: Path | None = None
+    main_playlists: tuple[str, ...] = ()
+    short_playlist: str | None = None
 
 
 def _read_json(path: Path) -> dict:
@@ -101,13 +112,30 @@ def needs_review(episode_dir: Path) -> bool:
     return bool(_read_json(path).get("needs_review"))
 
 
-def _synthetic(env) -> bool:
-    raw = env.get("YOUTUBE_SYNTHETIC_MEDIA", "true").strip().lower() or "true"
+def _flag(env, name: str) -> bool:
+    raw = env.get(name, "true").strip().lower() or "true"
     if raw in ("true", "1"):
         return True
     if raw in ("false", "0"):
         return False
-    raise UploadError(f"YOUTUBE_SYNTHETIC_MEDIA must be true/false/1/0; got {raw!r}")
+    raise UploadError(f"{name} must be true/false/1/0; got {raw!r}")
+
+
+def _synthetic(env) -> bool:
+    return _flag(env, "YOUTUBE_SYNTHETIC_MEDIA")
+
+
+def topic_titles(episode_dir: Path) -> list[str]:
+    path = episode_dir / "episode.json"
+    if not path.is_file():
+        return []
+    scenes = _read_json(path).get("scenes", [])
+    tracks: list[str] = []
+    for scene in scenes:
+        track = "Markets" if scene.get("type") == "market" else scene.get("category")
+        if track and track not in tracks:
+            tracks.append(track)
+    return [f"{TOPIC_PREFIX} — {t if t == 'Markets' else f'{t} News'}" for t in tracks]
 
 
 def build_plan(episode_dir: Path, env: dict[str, str] | None = None) -> Plan:
@@ -147,8 +175,21 @@ def build_plan(episode_dir: Path, env: dict[str, str] | None = None) -> Plan:
                               _description(data["description"]), _tags(meta["tags"]))
         else:
             log.warning("short.mp4 present but short.json missing; skipping the Short")
+    captions = None
+    if _flag(env, "YOUTUBE_CAPTIONS"):
+        captions = episode_dir / "captions.srt"
+        if not captions.is_file():
+            log.warning("%s not found; skipping captions", captions)
+            captions = None
+    main_playlists: tuple[str, ...] = ()
+    short_playlist = None
+    if _flag(env, "YOUTUBE_PLAYLISTS"):
+        main = env.get("YOUTUBE_PLAYLIST", "").strip() or DEFAULT_PLAYLIST
+        main_playlists = tuple(dict.fromkeys([main, *topic_titles(episode_dir)]))
+        short_playlist = (env.get("YOUTUBE_SHORTS_PLAYLIST", "").strip()
+                          or DEFAULT_SHORTS_PLAYLIST) if short else None
     return Plan(episode_dir, privacy, forced, env.get("YOUTUBE_CATEGORY_ID", DEFAULT_CATEGORY),
-                _synthetic(env), video, short)
+                _synthetic(env), video, short, captions, main_playlists, short_playlist)
 
 
 def credentials_from_env(env: dict[str, str] | None = None) -> Credentials:
@@ -159,7 +200,7 @@ def credentials_from_env(env: dict[str, str] | None = None) -> Credentials:
     return Credentials(
         token=None, refresh_token=env["YOUTUBE_REFRESH_TOKEN"], token_uri=TOKEN_URI,
         client_id=env["YOUTUBE_CLIENT_ID"], client_secret=env["YOUTUBE_CLIENT_SECRET"],
-        scopes=[UPLOAD_SCOPE])
+        scopes=SCOPES)
 
 
 def _retryable(exc: Exception) -> bool:
@@ -211,6 +252,74 @@ def _set_thumbnail(youtube, video_id: str, thumbnail: Path) -> bool:
         return False
 
 
+def _scope_error(exc: HttpError) -> bool:
+    text = f"{exc} {exc.content!r}".lower()
+    return exc.resp.status == 403 and ("insufficientpermissions" in text or "insufficient" in text
+                                       and "scope" in text)
+
+
+def _warn_failure(what: str, exc: HttpError) -> bool:
+    if _scope_error(exc):
+        log.warning("%s failed: missing the youtube.force-ssl scope; %s (%s)", what,
+                    REAUTH_HINT, exc)
+        return True
+    log.warning("%s failed: %s", what, exc)
+    return False
+
+
+def _upload_captions(youtube, video_id: str, srt: Path) -> str | None:
+    body = {"snippet": {"videoId": video_id, "language": "en", "name": "English",
+                        "isDraft": False}}
+    try:
+        response = youtube.captions().insert(
+            part="snippet", body=body,
+            media_body=MediaFileUpload(str(srt), mimetype="application/octet-stream")).execute()
+        return response["id"]
+    except HttpError as exc:
+        _warn_failure(f"captions.insert for {video_id}", exc)
+        return None
+
+
+def _list_playlists(youtube) -> dict[str, str]:
+    found: dict[str, str] = {}
+    token = None
+    while True:
+        response = youtube.playlists().list(part="snippet", mine=True, maxResults=50,
+                                            pageToken=token).execute()
+        for item in response.get("items", []):
+            found.setdefault(item["snippet"]["title"], item["id"])
+        token = response.get("nextPageToken")
+        if not token:
+            return found
+
+
+def _create_playlist(youtube, title: str) -> str:
+    body = {"snippet": {"title": title, "description": PLAYLIST_DESCRIPTION},
+            "status": {"privacyStatus": "public"}}
+    return youtube.playlists().insert(part="snippet,status", body=body).execute()["id"]
+
+
+def _add_to_playlists(youtube, video_id: str, titles, done: list[PlaylistEntry]) -> list[PlaylistEntry]:
+    have = {e.playlist_title for e in done if e.video_id == video_id}
+    todo = [t for t in titles if t not in have]
+    if not todo:
+        return done
+    entries = list(done)
+    try:
+        known = _list_playlists(youtube)
+        for title in todo:
+            playlist_id = known.get(title) or _create_playlist(youtube, title)
+            known[title] = playlist_id
+            body = {"snippet": {"playlistId": playlist_id,
+                                "resourceId": {"kind": "youtube#video", "videoId": video_id}}}
+            item = youtube.playlistItems().insert(part="snippet", body=body).execute()
+            entries.append(PlaylistEntry(video_id=video_id, playlist_title=title,
+                                         playlist_id=playlist_id, item_id=item["id"]))
+    except HttpError as exc:
+        _warn_failure(f"playlist update for {video_id}", exc)
+    return entries
+
+
 def _watch_url(video_id: str) -> str:
     return f"https://www.youtube.com/watch?v={video_id}"
 
@@ -232,14 +341,29 @@ def describe(plan: Plan) -> str:
                 lines.append(f"  thumbnail: {spec.thumbnail.name}")
     if not plan.short:
         lines.append("short: none")
+    lines.append(f"captions: {plan.captions.name if plan.captions else 'none'}")
+    lines.append("playlists (video): " + (", ".join(plan.main_playlists) or "none"))
+    lines.append(f"playlists (short): {plan.short_playlist or 'none'}")
     return "\n".join(lines)
+
+
+def _pending(plan: Plan, result: YouTubeResult | None) -> bool:
+    if result is None or (plan.short and not result.short_id):
+        return True
+    if plan.captions and not result.caption_id:
+        return True
+    titled = {(e.video_id, e.playlist_title) for e in result.playlist_items}
+    wanted = [(result.video_id, t) for t in plan.main_playlists]
+    if plan.short_playlist and result.short_id:
+        wanted.append((result.short_id, plan.short_playlist))
+    return any(w not in titled for w in wanted)
 
 
 def run_upload(plan: Plan, youtube=None, sleep: Callable[[float], None] = time.sleep,
                env: dict[str, str] | None = None) -> YouTubeResult:
     result_path = plan.episode_dir / RESULT_FILE
     existing = YouTubeResult.model_validate(_read_json(result_path)) if result_path.exists() else None
-    if existing and (existing.short_id or not plan.short):
+    if existing and not _pending(plan, existing):
         log.info("already uploaded: %s", existing.url)
         return existing
     if youtube is None:
@@ -248,7 +372,7 @@ def run_upload(plan: Plan, youtube=None, sleep: Callable[[float], None] = time.s
 
     if existing:
         result = existing
-        log.info("video already uploaded (%s); uploading the Short only", result.url)
+        log.info("video already uploaded (%s); completing the missing parts", result.url)
     else:
         video_id = _upload_video(youtube, plan.video, plan.privacy, plan.category_id, plan.synthetic, sleep)
         thumb = bool(plan.video.thumbnail) and _set_thumbnail(youtube, video_id, plan.video.thumbnail)
@@ -258,9 +382,24 @@ def run_upload(plan: Plan, youtube=None, sleep: Callable[[float], None] = time.s
         _write_result(plan.episode_dir, result)
         log.info("uploaded %s (%s)", result.url, plan.privacy)
 
-    if plan.short:
+    if plan.short and not result.short_id:
         short_id = _upload_video(youtube, plan.short, plan.privacy, plan.category_id, plan.synthetic, sleep)
         result = result.model_copy(update={"short_id": short_id, "short_url": _watch_url(short_id)})
         _write_result(plan.episode_dir, result)
         log.info("uploaded Short %s", result.short_url)
+
+    if plan.captions and not result.caption_id:
+        caption_id = _upload_captions(youtube, result.video_id, plan.captions)
+        if caption_id:
+            result = result.model_copy(update={"caption_id": caption_id})
+            _write_result(plan.episode_dir, result)
+            log.info("uploaded captions %s", caption_id)
+
+    items = result.playlist_items
+    items = _add_to_playlists(youtube, result.video_id, plan.main_playlists, items)
+    if plan.short_playlist and result.short_id:
+        items = _add_to_playlists(youtube, result.short_id, [plan.short_playlist], items)
+    if items != result.playlist_items:
+        result = result.model_copy(update={"playlist_items": items})
+        _write_result(plan.episode_dir, result)
     return result

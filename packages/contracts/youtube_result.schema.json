@@ -1,5 +1,48 @@
 {
+  "$defs": {
+    "PlaylistEntry": {
+      "properties": {
+        "item_id": {
+          "type": "string"
+        },
+        "playlist_id": {
+          "type": "string"
+        },
+        "playlist_title": {
+          "type": "string"
+        },
+        "video_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "video_id",
+        "playlist_title",
+        "playlist_id",
+        "item_id"
+      ],
+      "title": "PlaylistEntry",
+      "type": "object"
+    }
+  },
   "properties": {
+    "caption_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "playlist_items": {
+      "items": {
+        "$ref": "#/$defs/PlaylistEntry"
+      },
+      "type": "array"
+    },
     "privacy": {
       "enum": [
         "private",

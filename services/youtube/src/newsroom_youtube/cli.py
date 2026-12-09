@@ -33,7 +33,7 @@ def cmd_auth(args: argparse.Namespace) -> None:
     secrets = Path(args.client_secrets)
     if not secrets.is_file():
         sys.exit(f"client secrets file not found: {secrets}")
-    flow = InstalledAppFlow.from_client_secrets_file(str(secrets), [uploader.UPLOAD_SCOPE])
+    flow = InstalledAppFlow.from_client_secrets_file(str(secrets), uploader.SCOPES)
     creds = flow.run_local_server(port=0, access_type="offline", prompt="consent")
     if not creds.refresh_token:
         sys.exit("Google returned no refresh token; revoke the app's access in your Google "

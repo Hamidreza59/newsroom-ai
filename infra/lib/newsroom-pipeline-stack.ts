@@ -84,6 +84,7 @@ export class NewsroomPipelineStack extends cdk.Stack {
           BEDROCK_MODEL: props.bedrockModel,
           BEDROCK_FAST_MODEL: props.bedrockFastModel,
           BEDROCK_REGION: "us-east-1",
+          LLM_CALL_BUDGET: "25",
         },
       },
       {

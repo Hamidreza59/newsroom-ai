@@ -71,11 +71,11 @@ The YouTube credentials are SecureString parameters created by hand (see `servic
 
 | Context | Default | Meaning |
 |---|---|---|
-| `bedrockModel` | empty | Bedrock model or inference profile id for the agents (`BEDROCK_MODEL`); required for live runs |
-| `bedrockFastModel` | `bedrockModel` | Cheaper model for fast steps (`BEDROCK_FAST_MODEL`) |
+| `bedrockModel` | cdk.json (`us.anthropic.claude-haiku-4-5-20251001-v1:0`) | Bedrock model or inference profile id for the agents (`BEDROCK_MODEL`); required for live runs |
+| `bedrockFastModel` | cdk.json (`qwen.qwen3-coder-next`) | Cheaper model for fast steps (`BEDROCK_FAST_MODEL`) |
 | `ttsProvider` | `polly` | `TTS_PROVIDER` for the voice task |
 | `youtubePrivacy` | `private` | `private`, `unlisted` or `public` |
-| `pipelineMode` | `live` if `bedrockModel` is set, else `demo` | `demo` runs offline mock providers with silent audio and no YouTube step (the mock episode is published only under `demo/` in the bucket, never the live `out/` prefix, and the demo publisher role cannot write `out/`); `live` is the real chain. `live` without `bedrockModel` fails at synth |
+| `pipelineMode` | `demo` (cdk.json) | `demo` runs offline mock providers with silent audio and no YouTube step (the mock episode is published only under `demo/` in the bucket, never the live `out/` prefix, and the demo publisher role cannot write `out/`); `live` is the real chain. `live` without `bedrockModel` fails at synth |
 | `pipelineImageTag` | `latest` | Image tag the tasks run |
 | `scheduleEnabled` | `false` | `true` enables the weekday schedule |
 | `notifyEmail` | `hello@aeqora.ai` | SNS subscriber |
@@ -86,8 +86,8 @@ Zip and upload the repo (without `node_modules`) to CloudShell, then:
 
 ```bash
 cd infra && npm install
-npx cdk deploy --all -c budgetEmail=hello@aeqora.ai   # first run: demo mode, no schedule
-npx cdk deploy --all -c budgetEmail=hello@aeqora.ai -c bedrockModel=<model-or-profile-id> -c bedrockFastModel=<id> -c youtubePrivacy=private
+npx cdk deploy --all -c budgetEmail=hello@aeqora.ai                         # demo mode, no schedule (models come from cdk.json)
+npx cdk deploy --all -c budgetEmail=hello@aeqora.ai -c pipelineMode=live    # go live
 ```
 
 Push to `main` first so GitHub Actions builds the five service images, and confirm the SNS email subscription.
@@ -108,7 +108,7 @@ Push to `main` first so GitHub Actions builds the five service images, and confi
 | publisher + youtube, ~5 min total, 0.5 vCPU / 1 GB | $0.001 | $0.002 |
 | **Per run** | **~$0.03** | **~$0.10** |
 
-Fargate is ~$0.7 (Spot) to ~$2.2 (on-demand) a month. Bedrock is model-dependent (roughly $1-3), Polly about $3-4 with the default generative engine (about half with `POLLY_ENGINE=neural`), ECR and logs under $0.5. Pipeline total about **$3-8/month** on top of the ~$12 site, so under $25 with the budget alert at $20.
+Fargate is ~$0.7 (Spot) to ~$2.2 (on-demand) a month. Bedrock is model-dependent (roughly $1-3), Polly about $3-4 with the default generative engine (about half with `POLLY_ENGINE=neural`), ECR and logs under $0.5. The agents task sets `LLM_CALL_BUDGET=25` to cap LLM calls per run. Pipeline total about **$3-8/month** on top of the ~$12 site, so under $25 with the budget alert at $20.
 
 ## Prerequisites
 

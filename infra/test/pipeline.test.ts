@@ -138,6 +138,7 @@ describe("NewsroomPipelineStack", () => {
       expect(resources).toContain(`:bedrock:${region}::foundation-model/*`);
     }
     expect(resources).toContain("inference-profile/*");
+    expect(resources).toContain("::foundation-model/*");
   });
 
   it("scopes S3 per service with no s3:* and no wildcard resource", () => {
@@ -174,6 +175,7 @@ describe("NewsroomPipelineStack", () => {
   it("wires the agents and mock/demo settings through commands and env", () => {
     const env = (name: string) => tasks[name].def.Properties.ContainerDefinitions[0].Environment as Json[];
     expect(env("agents")).toEqual(expect.arrayContaining([{ Name: "LLM_PROVIDER", Value: "bedrock" }]));
+    expect(env("agents")).toEqual(expect.arrayContaining([{ Name: "LLM_CALL_BUDGET", Value: "25" }]));
     expect(env("voice")).toEqual(expect.arrayContaining([{ Name: "TTS_PROVIDER", Value: "polly" }]));
     expect(env("youtube")).toEqual(expect.arrayContaining([{ Name: "YOUTUBE_PRIVACY", Value: "private" }]));
     expect(env("studio").map((e) => e.Name)).not.toContain("LLM_PROVIDER");

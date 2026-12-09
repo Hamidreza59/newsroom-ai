@@ -1,4 +1,5 @@
 import * as cdk from "aws-cdk-lib";
+import { contextFlag } from "../lib/context";
 import { NewsroomLaunchStack } from "../lib/newsroom-launch-stack";
 import { NewsroomPipelineStack } from "../lib/newsroom-pipeline-stack";
 
@@ -42,6 +43,6 @@ new NewsroomPipelineStack(app, "NewsroomPipelineStack", {
   ttsProvider: ctx("ttsProvider") ?? "polly",
   youtubePrivacy: ctx("youtubePrivacy") ?? "private",
   pipelineMode,
-  scheduleEnabled: String(ctx("scheduleEnabled") ?? "false") === "true",
+  scheduleEnabled: contextFlag(ctx("scheduleEnabled")),
   notifyEmail: ctx("notifyEmail") ?? "hello@aeqora.ai",
 });

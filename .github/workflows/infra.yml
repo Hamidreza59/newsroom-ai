@@ -1,0 +1,32 @@
+name: infra
+
+on:
+  push:
+    paths:
+      - "infra/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/infra.yml"
+  pull_request:
+    paths:
+      - "infra/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/infra.yml"
+
+jobs:
+  infra:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - run: npm run test -w newsroom-infra
+      - run: npm run typecheck -w newsroom-infra
+      - run: npm run synth -w newsroom-infra
+        env:
+          BUDGET_EMAIL: you@example.com

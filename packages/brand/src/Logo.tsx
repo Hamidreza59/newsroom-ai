@@ -21,7 +21,7 @@ export const Logo: React.FC<LogoProps> = ({
   return (
     <div style={{ display: "flex", alignItems: "center", gap: size * 0.35 }}>
       <svg width={size * 1.3} height={size * 1.3} viewBox="0 0 16 16" aria-hidden="true" shapeRendering="crispEdges">
-        <rect width="16" height="16" rx="3.5" fill={color.bg0} />
+        <rect width="16" height="16" rx="3" fill={color.bg0} />
         {pixelBullRects().map((r) => (
           <rect key={`${r.x}-${r.y}`} x={r.x} y={r.y} width={r.w} height={r.w} fill={r.fill} />
         ))}

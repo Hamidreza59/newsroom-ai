@@ -33,7 +33,7 @@ class MarketSnapshot(BaseModel):
         return [q for q in sorted(self.watchlist, key=lambda q: q.change_pct) if q.change_pct < 0][:n]
 
 
-Category = Literal["AI", "Tech", "Biotech"]
+Category = Literal["AI", "Tech", "Biotech", "Markets"]
 
 
 class NewsItem(BaseModel):
@@ -68,7 +68,8 @@ class CoveredStory(BaseModel):
 # ---- agent outputs ---------------------------------------------------------
 
 
-Speaker = Literal["a", "b"]
+Speaker = Literal["a", "b", "c"]
+DeskName = Literal["finance", "ai", "bio"]
 
 
 class Line(BaseModel):
@@ -98,6 +99,59 @@ class StoryCopy(BaseModel):
     headline: str = Field(description="On-screen headline, max 55 characters")
     points: list[str] = Field(description="Exactly 3 on-screen key points, max 70 chars each")
     lines: list[Line] = Field(description="The anchors' dialogue for this story")
+
+
+class StoryBatchItem(BaseModel):
+    story_id: str = Field(description="Id of the story this copy is for, exactly as given")
+    headline: str = Field(description="On-screen headline, max 55 characters")
+    points: list[str] = Field(description="Exactly 3 on-screen key points, max 70 chars each")
+    lines: list[Line] = Field(description="The anchors' dialogue for this story")
+
+
+class StoryBatch(BaseModel):
+    stories: list[StoryBatchItem] = Field(description="One entry per story, in the order given")
+
+
+class DeskStory(BaseModel):
+    item_id: str = Field(description="Id of the chosen story, exactly as listed")
+    title: str = Field(description="The story's title")
+    urls: list[str] = Field(description="Source URLs copied from the listing, never invented")
+    why_it_matters: str = Field(description="At most two short sentences, only from the material")
+
+
+class DeskPicks(BaseModel):
+    stories: list[DeskStory] = Field(description="The 2 or 3 top stories of the beat, best first")
+
+
+class DeskReport(BaseModel):
+    desk: DeskName
+    stories: list[DeskStory]
+    pool: list[NewsItem] = Field(default_factory=list)
+
+
+class DeepDiveCopy(BaseModel):
+    title: str = Field(description="On-screen title, max 55 characters")
+    points: list[str] = Field(description="Exactly 3 short on-screen points, max 60 chars each")
+    happened: str = Field(description="What happened, 2 to 3 sentences")
+    matters: str = Field(description="Why it matters, 2 to 3 sentences")
+    watch: str = Field(description="What to watch next, 2 sentences")
+
+
+class DeepDiveSegment(BaseModel):
+    story_id: str
+    desk: DeskName
+    title: str
+    points: list[str]
+    lines: list[Line]
+    source: str
+    url: str
+    category: Category
+    chart_symbol: str | None = None
+    markets: bool = False
+
+    @property
+    def narration(self) -> str:
+        return spoken(self.lines)
 
 
 class BookendCopy(BaseModel):
@@ -142,7 +196,10 @@ class Quiz(BaseModel):
     options: list[str]
     answer_index: int
     lines: list[Line]
+    explanation: str = ""
     reveal: str = ""
+    reveal_question: str = ""
+    reveal_explanation: str = ""
     reveal_lines: list[Line] = Field(default_factory=list)
 
 
@@ -161,10 +218,14 @@ class ShowScript(BaseModel):
     cold_open: list[Line] = Field(default_factory=list)
     explainer: Explainer | None = None
     quiz: Quiz | None = None
+    handoff: list[Line] = Field(default_factory=list)
+    deep_dive: DeepDiveSegment | None = None
 
     def word_count(self) -> int:
         parts = [spoken(self.intro), self.market.narration, spoken(self.outro),
                  spoken(self.cold_open), *(s.narration for s in self.stories)]
+        if self.deep_dive:
+            parts += [spoken(self.handoff), self.deep_dive.narration]
         if self.explainer:
             parts.append(spoken(self.explainer.lines))
         if self.quiz:
@@ -220,7 +281,8 @@ class Anchor(_Camel):
     name: str
 
 
-SceneType = Literal["coldopen", "intro", "market", "explainer", "news", "quiz", "outro"]
+SceneType = Literal["open", "coldopen", "intro", "market", "explainer", "news", "handoff", "deep_dive", "quiz",
+                    "outro"]
 
 
 class Scene(_Camel):
@@ -239,6 +301,9 @@ class Scene(_Camel):
     alert_frames: int = 0
     options: list[str] = Field(default_factory=list)
     reveal: str = ""
+    reveal_question: str = ""
+    reveal_note: str = ""
+    chart: EpQuote | None = None
 
 
 class ShortClip(_Camel):

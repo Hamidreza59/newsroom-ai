@@ -20,16 +20,19 @@ def _today() -> date:
 
 
 def shorten(script: ShowScript) -> ShowScript:
-    """Deterministic time budget, same priority as the agents: quiz recap, explainer, stories, quiz."""
+    """Deterministic time budget, same priority as the agents."""
     if len(script.stories) > 3:
+        return script.model_copy(update={"stories": script.stories[:-1]})
+    if script.explainer:
+        return script.model_copy(update={"explainer": None})
+    if script.deep_dive:
+        return script.model_copy(update={"deep_dive": None, "handoff": []})
+    if len(script.stories) > 2:
         return script.model_copy(update={"stories": script.stories[:-1]})
     if script.quiz and script.quiz.reveal_lines:
         return script.model_copy(update={"quiz": script.quiz.model_copy(
-            update={"reveal_lines": [], "reveal": ""})})
-    if script.explainer:
-        return script.model_copy(update={"explainer": None})
-    if len(script.stories) > 2:
-        return script.model_copy(update={"stories": script.stories[:-1]})
+            update={"reveal_lines": [], "reveal": "", "reveal_question": "",
+                    "reveal_explanation": ""})})
     if script.quiz:
         return script.model_copy(update={"quiz": None})
     raise ValueError("nothing left to cut")

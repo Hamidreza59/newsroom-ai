@@ -1,10 +1,11 @@
 """LangGraph orchestration of the newsroom agents.
 
-    START → market ─┬→ scout ───┐
-                    └→ analyst ─┴→ writer ─┬→ hook ──────┐
-                                           ├→ explainer ─┼→ editor ⇄ revise
-                                           └→ quiz ──────┘     ↓
-                                                         finalize → package → review_gate → publish → END
+    START → market ─┬→ finance_desk ┐
+                    ├→ ai_desk ──────┼→ assignment ─┬→ writer* ─┬→ hook ──────┐
+                    ├→ bio_desk ─────┘              │           ├→ explainer ─┼→ editor ⇄ revise
+                    └→ analyst ─────────────────────┤ (*joins) └→ quiz ──────┤      ↓
+                                                    └→ deep_dive ─────────────┘  finalize → package →
+                                                                                 review_gate → publish → END
 """
 
 from __future__ import annotations
@@ -27,6 +28,8 @@ from mcp.client.stdio import StdioServerParameters
 from newsroom_core.config import Settings
 from newsroom_core.models import (
     CoveredStory,
+    DeskName,
+    DeskReport,
     Explainer,
     Line,
     MarketBrief,
@@ -37,10 +40,12 @@ from newsroom_core.models import (
     ShowScript,
 )
 
+from newsroom_agents.agents.assignment import AssignmentEditor
 from newsroom_agents.agents.base import ToolClient, TracedTools
+from newsroom_agents.agents.deep_dive import DeepDive, DeepDiveResult
+from newsroom_agents.agents.desks import AiDesk, BioDesk, FinanceDesk
 from newsroom_agents.agents.editor import Editor
 from newsroom_agents.agents.market_analyst import MarketAnalyst, fact_sheet
-from newsroom_agents.agents.news_scout import NewsScout
 from newsroom_agents.agents.scriptwriter import Scriptwriter
 from newsroom_agents.agents.segments import ExplainerAgent, HookWriter, QuizMaster
 from newsroom_agents.estimate import estimate_seconds, script_markdown
@@ -56,6 +61,12 @@ EXPLAINER_PHRASES = "Time for A.I. AI in 30 seconds. Now you know."
 class ShowState(TypedDict, total=False):
     snapshot: MarketSnapshot
     items: list[NewsItem]
+    finance_report: DeskReport
+    ai_report: DeskReport
+    bio_report: DeskReport
+    desks: dict[str, DeskName]
+    notes: dict[str, str]
+    dive: DeepDiveResult | None
     brief: MarketBrief
     script: ShowScript
     cold_open: list[Line]
@@ -80,7 +91,11 @@ class Newsroom:
     router: LlmRouter
     orchestrator_tools: TracedTools
     analyst: MarketAnalyst
-    scout: NewsScout
+    finance: FinanceDesk
+    ai_desk: AiDesk
+    bio: BioDesk
+    assignment: AssignmentEditor
+    dive: DeepDive
     writer: Scriptwriter
     hook: HookWriter
     explainer: ExplainerAgent
@@ -128,14 +143,26 @@ def build_graph(nr: Newsroom):
         log.info("market snapshot as of %s (sample=%s)", snap.as_of, snap.sample_data)
         return {"snapshot": snap, "revisions": 0}
 
-    async def scout(state: ShowState) -> ShowState:
-        return {"items": await nr.scout.run(nr.settings.stories_per_show, nr.iso_date)}
+    def desk_node(agent: str, key: str):
+        async def desk(state: ShowState) -> ShowState:
+            return {key: await getattr(nr, agent).run()}
+        return desk
+
+    async def assignment(state: ShowState) -> ShowState:
+        reports = [state[k] for k in ("finance_report", "ai_report", "bio_report")]
+        rundown = await nr.assignment.run(reports, nr.settings.stories_per_show, nr.iso_date)
+        return {"items": rundown.items, "desks": rundown.desks, "notes": rundown.notes}
+
+    async def deep_dive(state: ShowState) -> ShowState:
+        reports = [state[k] for k in ("finance_report", "ai_report", "bio_report")]
+        return {"dive": await nr.dive.run(reports, state["items"], state["snapshot"], nr.iso_date)}
 
     async def analyst(state: ShowState) -> ShowState:
         return {"brief": await nr.analyst.run(state["snapshot"])}
 
     async def writer(state: ShowState) -> ShowState:
-        return {"script": await nr.writer.run(state["brief"], state["items"], nr.show_date)}
+        return {"script": await nr.writer.run(state["brief"], state["items"], nr.show_date,
+                                              state.get("notes"))}
 
     async def hook(state: ShowState) -> ShowState:
         return {"cold_open": await nr.hook.run(state["script"].stories, state["snapshot"])}
@@ -152,26 +179,34 @@ def build_graph(nr: Newsroom):
                               state["snapshot"], nr.iso_date)
         return {"quiz": q}
 
+    def materials(state: ShowState) -> dict[str, str]:
+        notes = state.get("notes", {})
+        return {i.id: f"{i.title}. {i.summary} {notes.get(i.id, '')}" for i in state["items"]}
+
     def hook_material(state: ShowState) -> str:
         top = state["items"][0]
         return f"{top.title}. {top.summary} {fact_sheet(state['snapshot'])}"
 
     async def editor(state: ShowState) -> ShowState:
+        dive = state.get("dive")
         script = state["script"].model_copy(update={
             "cold_open": state.get("cold_open", []), "explainer": state.get("explainer"),
-            "quiz": state.get("quiz")})
-        review = nr.editor.review(script, state["snapshot"], materials_for(state["items"]))
+            "quiz": state.get("quiz"), "deep_dive": dive.segment if dive else None,
+            "handoff": state["script"].handoff if dive else []})
+        review = nr.editor.review(script, state["snapshot"], materials(state))
         hook_issues = nr.editor.check_segment(script.cold_open, hook_material(state), state["snapshot"])
         ex_material = f"{state.get('explainer_material', '')} {EXPLAINER_PHRASES}"
         ex_issues = (nr.editor.check_segment(script.explainer.lines, ex_material)
                      if script.explainer else [])
-        clean = review.clean and not hook_issues and not ex_issues
+        dive_issues = nr.editor.check_dive(dive.segment, dive.material) if dive else []
+        clean = review.clean and not hook_issues and not ex_issues and not dive_issues
         if state.get("revisions", 0) == 0:
             nr.tracer.metrics["editor_first_pass_clean"] = clean
         nr.tracer.count("editor_reviews")
         return {"script": script, "review": {
             "clean": clean, "revisable": not review.clean, "market": review.market,
-            "stories": review.stories, "hook": hook_issues, "explainer": ex_issues}}
+            "stories": review.stories, "hook": hook_issues, "explainer": ex_issues,
+            "dive": dive_issues}}
 
     def after_editor(state: ShowState) -> str:
         """Bounded autonomy: only rewritable copy loops back, at most MAX_REVISIONS times."""
@@ -190,7 +225,8 @@ def build_graph(nr: Newsroom):
         stories = []
         for i, (item, seg) in enumerate(zip(state["items"], script.stories, strict=True)):
             issues = review["stories"].get(seg.story_id)
-            stories.append(await nr.writer.write_story(item, i, "\n".join(issues)) if issues else seg)
+            stories.append(await nr.writer.write_story(
+                item, i, "\n".join(issues), state.get("notes", {}).get(item.id, "")) if issues else seg)
         return {"script": script.model_copy(update={"market": market, "stories": stories}),
                 "revisions": n}
 
@@ -212,6 +248,13 @@ def build_graph(nr: Newsroom):
         if review["explainer"]:
             nr.guard.add("output", "explainer_dropped", "warn", "editor", "; ".join(review["explainer"]))
             update["explainer"] = None
+        if review["dive"]:
+            nr.guard.add("output", "deep_dive_fallback", "warn", "editor", "; ".join(review["dive"]))
+            dive = state["dive"]
+            if nr.editor.check_dive(dive.fallback, dive.material):
+                update.update(deep_dive=None, handoff=[])
+            else:
+                update["deep_dive"] = dive.fallback
         script = nr.editor.redact(script.model_copy(update=update), nr.guard)
         return {"script": nr.editor.enforce(script)}
 
@@ -238,18 +281,22 @@ def build_graph(nr: Newsroom):
         return script.model_copy(update={"intro": bookends.intro, "outro": bookends.outro})
 
     async def shorten(script: ShowScript, seconds: float) -> ShowScript:
-        """Time budget, in priority order: 3 stories, then the quiz recap, explainer, 2 stories, quiz."""
+        """Time budget, in priority order: 3 stories, explainer, deep dive, 2 stories, quiz recap, quiz."""
         if len(script.stories) > 3:
+            return await drop_story(script, seconds)
+        if script.explainer:
+            log.info("%.1fs estimated; dropping the explainer", seconds)
+            return script.model_copy(update={"explainer": None})
+        if script.deep_dive:
+            log.info("%.1fs estimated; dropping the deep dive", seconds)
+            return script.model_copy(update={"deep_dive": None, "handoff": []})
+        if len(script.stories) > 2:
             return await drop_story(script, seconds)
         if script.quiz and script.quiz.reveal_lines:
             log.info("%.1fs estimated; dropping the quiz recap", seconds)
             return script.model_copy(update={"quiz": script.quiz.model_copy(
-                update={"reveal_lines": [], "reveal": ""})})
-        if script.explainer:
-            log.info("%.1fs estimated; dropping the explainer", seconds)
-            return script.model_copy(update={"explainer": None})
-        if len(script.stories) > 2:
-            return await drop_story(script, seconds)
+                update={"reveal_lines": [], "reveal": "", "reveal_question": "",
+                        "reveal_explanation": ""})})
         if script.quiz:
             log.info("%.1fs estimated; dropping the quiz", seconds)
             return script.model_copy(update={"quiz": None})
@@ -275,6 +322,10 @@ def build_graph(nr: Newsroom):
             CoveredStory(id=s.story_id, title=items[s.story_id].title,
                          summary=items[s.story_id].summary, url=s.url).model_dump()
             for s in script.stories])
+        if (dive := script.deep_dive) and dive.story_id not in items:
+            await tools.call("record_coverage", show_date=nr.iso_date, stories=[
+                CoveredStory(id=dive.story_id, title=dive.title,
+                             summary=dive.lines[0].text, url=dive.url).model_dump()])
         if script.explainer:
             await tools.call("record_segment", kind="explainer", key=script.explainer.key,
                              show_date=nr.iso_date, payload={"title": script.explainer.title})
@@ -282,22 +333,29 @@ def build_graph(nr: Newsroom):
             q = script.quiz
             await tools.call("record_segment", kind="quiz", key=nr.iso_date, show_date=nr.iso_date,
                              payload={"question": q.question, "options": q.options,
-                                      "answer_index": q.answer_index})
+                                      "answer_index": q.answer_index,
+                                      "explanation": q.explanation})
         return {}
 
     g = StateGraph(ShowState)
-    for name, fn in [("market", market), ("scout", scout), ("analyst", analyst),
-                     ("writer", writer), ("hook", hook), ("explainer", explainer), ("quiz", quiz),
+    for name, fn in [("market", market), ("finance_desk", desk_node("finance", "finance_report")),
+                     ("ai_desk", desk_node("ai_desk", "ai_report")),
+                     ("bio_desk", desk_node("bio", "bio_report")), ("assignment", assignment),
+                     ("analyst", analyst), ("deep_dive", deep_dive), ("writer", writer), ("hook", hook), ("explainer", explainer), ("quiz", quiz),
                      ("editor", editor), ("revise", revise), ("finalize", finalize),
                      ("package", package), ("review_gate", review_gate), ("publish", publish)]:
         g.add_node(name, traced(nr, name, fn))
     g.add_edge(START, "market")
-    g.add_edge("market", "scout")
+    desks = ("finance_desk", "ai_desk", "bio_desk")
+    for desk in desks:
+        g.add_edge("market", desk)
     g.add_edge("market", "analyst")
-    g.add_edge(["scout", "analyst"], "writer")
+    g.add_edge(list(desks), "assignment")
+    g.add_edge(["assignment", "analyst"], "writer")
+    g.add_edge("assignment", "deep_dive")
     for seg in ("hook", "explainer", "quiz"):
         g.add_edge("writer", seg)
-    g.add_edge(["hook", "explainer", "quiz"], "editor")
+    g.add_edge(["hook", "explainer", "quiz", "deep_dive"], "editor")
     g.add_conditional_edges("editor", after_editor, {"revise": "revise", "finalize": "finalize"})
     g.add_edge("revise", "editor")
     g.add_edge("finalize", "package")
@@ -331,7 +389,9 @@ def _newsroom(settings: Settings, show_date: date, tools: ToolClient | None,
         settings=settings, show_date=show_date,
         out_dir=settings.out_dir / show_date.isoformat(), guard=guard, tracer=tracer,
         router=router, orchestrator_tools=scoped("orchestrator"),
-        analyst=agent(MarketAnalyst), scout=agent(NewsScout), writer=agent(Scriptwriter),
+        analyst=agent(MarketAnalyst), finance=agent(FinanceDesk), ai_desk=agent(AiDesk),
+        bio=agent(BioDesk), assignment=AssignmentEditor(scoped("assignment-editor"), guard),
+        dive=agent(DeepDive), writer=agent(Scriptwriter),
         hook=agent(HookWriter), explainer=agent(ExplainerAgent), quiz=agent(QuizMaster),
         editor=Editor(list(anchors.values()), settings.show_name), record=record,
     )

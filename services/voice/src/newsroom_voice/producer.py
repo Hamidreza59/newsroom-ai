@@ -25,17 +25,20 @@ from newsroom_core.models import (
     YouTubeMeta,
 )
 
+from newsroom_voice.intro import RATE as INTRO_RATE
+from newsroom_voice.intro import load_intro
 from newsroom_voice.sfx import ALERT_SECONDS, news_alert
 from newsroom_voice.speech import split_sentences
-from newsroom_voice.tts import TtsEngine
+from newsroom_voice.tts import TtsEngine, resample
 
 log = logging.getLogger("newsroom_voice.producer")
 
-LEAD_IN_S = 1.2
+LEAD_IN_S = 0.4
 SENTENCE_GAP_S = 0.2
 TURN_GAP_S = 0.35
 SCENE_GAP_S = 0.55
 OUTRO_TAIL_S = 2.5
+DIVE_LEAD_S = 0.5
 MARKET_MIN_S = 12.0
 SHORT_MAX_S = 58
 
@@ -78,7 +81,7 @@ def mouth_envelope(audio: np.ndarray, rate: int, fps: int, frames: int) -> list[
 
 def speaker_mouths(envelope: list[float], captions: list[Caption]) -> dict[str, list[float]]:
     """Split one loudness envelope into per-anchor tracks using who speaks each caption."""
-    tracks = {"a": [0.0] * len(envelope), "b": [0.0] * len(envelope)}
+    tracks = {k: [0.0] * len(envelope) for k in ("a", "b", "c")}
     for c in captions:
         for f in range(c.start_frame, min(c.end_frame, len(envelope))):
             tracks[c.speaker][f] = envelope[f]
@@ -116,13 +119,13 @@ class Producer:
     def _transcript(self, lines: list[Line]) -> str:
         return " ".join(f"{self.names[ln.speaker]}: {ln.text}" for ln in lines)
 
-    def _scene_specs(self, script: ShowScript) -> list[_SceneSpec]:
+    def _scene_specs(self, script: ShowScript, snap: MarketSnapshot) -> list[_SceneSpec]:
         def scene(type_: str, lines: list[Line], **kw) -> _SceneSpec:
             return _SceneSpec(Scene(type=type_, start_frame=0, duration_in_frames=0,
                                     narration=self._transcript(lines), **kw), lines)
 
         n = len(script.stories)
-        specs = []
+        specs = [scene("open", [], headline=self.settings.show_name)]
         if script.cold_open:
             top = script.stories[0] if script.stories else None
             specs.append(scene("coldopen", script.cold_open,
@@ -140,15 +143,28 @@ class Producer:
             if script.explainer and i == min(2, n):
                 ex = script.explainer
                 specs.append(scene("explainer", ex.lines, headline=ex.title, bullets=ex.steps))
+        if script.deep_dive:
+            d = script.deep_dive
+            specs.append(scene("handoff", script.handoff, headline=d.title, category=d.category))
+            specs.append(scene("deep_dive", d.lines, headline=d.title, bullets=d.points,
+                               source=d.source, category=d.category,
+                               chart=self._chart(d.chart_symbol, snap)))
         if script.quiz:
             q = script.quiz
             specs.append(scene("quiz", q.reveal_lines + q.lines, headline=q.question,
-                               options=q.options, reveal=q.reveal))
+                               options=q.options, reveal=q.reveal,
+                               reveal_question=q.reveal_question,
+                               reveal_note=q.reveal_explanation))
         outro = list(script.outro)
         closer = outro[-1].speaker if outro else "a"
         outro.append(Line(speaker=closer, text=DISCLAIMER))
         specs.append(scene("outro", outro))
         return specs
+
+    @staticmethod
+    def _chart(symbol: str | None, snap: MarketSnapshot) -> EpQuote | None:
+        quote = next((q for q in [*snap.indices, *snap.watchlist] if q.symbol == symbol), None)
+        return _ep_quote(quote, with_series=True) if quote and quote.series else None
 
     @staticmethod
     def _alert_label(scene: Scene) -> str:
@@ -162,7 +178,8 @@ class Producer:
             return ""
         if scene.follow_up:
             return "Follow-up"
-        return {"AI": "AI alert", "Biotech": "Biotech alert"}.get(scene.category or "", "Tech alert")
+        return {"AI": "AI alert", "Biotech": "Biotech alert", "Markets": "Markets alert"}.get(
+            scene.category or "", "Tech alert")
 
     def build(self, script: ShowScript, snap: MarketSnapshot, show_date: date) -> Episode:
         fps, rate = self.settings.fps, self.tts.sample_rate
@@ -177,14 +194,24 @@ class Producer:
             cursor += seconds
 
         alert_clip = news_alert(rate)
+        self._intro = load_intro(self.settings.intro_music_path)
+        intro_s = len(self._intro) / INTRO_RATE
+        silence(intro_s)
+        open_end = cursor
         silence(LEAD_IN_S)
-        for idx, spec in enumerate(self._scene_specs(script)):
-            scene_start = 0.0 if idx == 0 else cursor
+        for idx, spec in enumerate(self._scene_specs(script, snap)):
+            if idx == 0:
+                scenes.append(spec.scene.model_copy(update={
+                    "start_frame": 0, "duration_in_frames": round(open_end * fps)}))
+                continue
+            scene_start = open_end if idx == 1 else cursor
             alert = self._alert_label(spec.scene)
             if alert:
                 audio.append(alert_clip)
                 cursor += len(alert_clip) / rate
                 silence(0.15)
+            if spec.scene.type == "deep_dive":
+                silence(DIVE_LEAD_S)
             previous = None
             for line in spec.lines:
                 if previous is not None and previous != line.speaker:
@@ -268,24 +295,30 @@ class Producer:
 
         chapters = []
         for sc in scenes:
-            if sc.type == "coldopen":
+            if sc.type in {"open", "coldopen", "handoff"}:
                 continue
-            label = {"intro": "Intro", "outro": "Wrap-up", "quiz": "Daily quiz"}.get(sc.type) or (
+            label = {"intro": "Intro", "outro": "Wrap-up", "quiz": "Daily quiz",
+                     "deep_dive": f"Deep Dive with {self.names['c']}"}.get(sc.type) or (
                 f"Markets: {sc.headline}" if sc.type == "market" else
                 f"AI in 30 seconds: {sc.headline}" if sc.type == "explainer" else sc.headline)
             start = 0 if not chapters else sc.start_frame / fps
             chapters.append(f"{_timestamp(start)} {label}")
 
-        a, b = self.names["a"], self.names["b"]
-        sources = "\n".join(f"• {s.headline} ({s.source}): {s.url}" for s in script.stories)
+        a, b, c = self.names["a"], self.names["b"], self.names["c"]
+        entries = [(s.headline, s.source, s.url) for s in script.stories]
+        if script.deep_dive:
+            d = script.deep_dive
+            entries.append((f"Deep Dive: {d.title}", d.source, d.url))
+        sources = "\n".join(f"• {h} ({src}): {url}" for h, src, url in entries)
         description = (
-            f"{show}: your daily three-minute briefing on the stock market and the biggest AI and "
-            f"tech stories, for {show_date.strftime('%A, %B %-d, %Y')}, with {a} and {b}.\n\n"
+            f"{show}: your daily briefing on the stock market and the biggest AI, tech and "
+            f"biotech stories, for {show_date.strftime('%A, %B %-d, %Y')}, with {a} and {b}, "
+            f"plus a deep dive with {c}.\n\n"
             f"Chapters\n" + "\n".join(chapters) + "\n\n"
             f"Sources\n{sources}\n\n"
             f"Market data reflects the {snap.as_of} session close.\n"
             f"{DISCLAIMER}\n"
-            f"{a} and {b} are AI-generated characters. Script, voices and animation are produced "
+            f"{a}, {b} and {c} are AI-generated characters. Script, voices and animation are produced "
             "with AI tools and automated fact checks.\n\n"
             "#AI #StockMarket #TechNews"
         )
@@ -297,8 +330,11 @@ class Producer:
     def write(self, episode: Episode, out_dir: Path) -> None:
         out_dir.mkdir(parents=True, exist_ok=True)
         if episode.audio_file:
-            sf.write(out_dir / episode.audio_file, self._audio, self.tts.sample_rate,
-                     subtype="PCM_16")
+            mono = resample(self._audio, self.tts.sample_rate, INTRO_RATE)
+            mix = np.stack([mono, mono], axis=1)
+            n = min(len(self._intro), len(mix))
+            mix[:n] = self._intro[:n]
+            sf.write(out_dir / episode.audio_file, mix, INTRO_RATE, subtype="PCM_16")
         (out_dir / "episode.json").write_text(episode.model_dump_json(by_alias=True, indent=2))
         (out_dir / "youtube.json").write_text(
             json.dumps(episode.youtube.model_dump(), indent=2, ensure_ascii=False))

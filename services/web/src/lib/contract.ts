@@ -22,6 +22,7 @@ export interface SiteModels {
   KeywordCount: KeywordCount;
   MarketOverview: MarketOverview;
   NewsFeed: NewsFeed;
+  PreviousQuiz: PreviousQuiz;
   PriceHistory: PriceHistory;
   PricePoint: PricePoint;
   Quote: Quote;
@@ -57,8 +58,14 @@ export interface EpisodeDetail {
 export interface EpisodeQuiz {
   answer: string | null;
   options: string[];
+  previous: PreviousQuiz | null;
   question: string;
   reveal: string;
+}
+export interface PreviousQuiz {
+  answer: string;
+  explanation: string;
+  question: string;
 }
 export interface EpisodeSource {
   publisher: string;

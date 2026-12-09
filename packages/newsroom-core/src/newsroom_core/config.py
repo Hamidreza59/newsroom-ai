@@ -22,6 +22,8 @@ DISCLAIMER = (
     "Do your own research before investing."
 )
 
+DEEP_DIVE_DISCLAIMER = "This isn't financial advice."
+
 INDICES = {"^GSPC": "S&P 500", "^IXIC": "Nasdaq", "^DJI": "Dow Jones"}
 
 WATCHLIST = {
@@ -104,6 +106,9 @@ class Settings:
     anchor_a_voice: str = field(default_factory=lambda: _env("ANCHOR_A_VOICE", "af_heart"))
     anchor_b_name: str = field(default_factory=lambda: _env("ANCHOR_B_NAME", "Leo"))
     anchor_b_voice: str = field(default_factory=lambda: _env("ANCHOR_B_VOICE", "am_michael"))
+    anchor_c_name: str = field(default_factory=lambda: _env("ANCHOR_C_NAME", "Theo"))
+    anchor_c_voice: str = field(default_factory=lambda: _env("ANCHOR_C_VOICE", "bm_george"))
+    intro_music_path: str = field(default_factory=lambda: _env("INTRO_MUSIC_PATH", ""))
     kokoro_speed: float = field(default_factory=lambda: float(_env("KOKORO_SPEED", "1.05")))
     polly_engine: str = field(default_factory=lambda: _env("POLLY_ENGINE", "generative"))
     polly_region: str = field(
@@ -116,7 +121,7 @@ class Settings:
     )
 
     stories_per_show: int = field(default_factory=lambda: int(_env("STORIES_PER_SHOW", "5")))
-    max_seconds: float = field(default_factory=lambda: float(_env("MAX_SECONDS", "235")))
+    max_seconds: float = field(default_factory=lambda: float(_env("MAX_SECONDS", "300")))
     fps: int = 30
 
     api_host: str = field(default_factory=lambda: _env("API_HOST", "127.0.0.1"))
@@ -128,7 +133,7 @@ class Settings:
 
     @property
     def anchor_names(self) -> dict[str, str]:
-        return {"a": self.anchor_a_name, "b": self.anchor_b_name}
+        return {"a": self.anchor_a_name, "b": self.anchor_b_name, "c": self.anchor_c_name}
 
     @property
     def db_path(self) -> Path:

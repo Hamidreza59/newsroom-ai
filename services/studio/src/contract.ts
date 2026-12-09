@@ -26,12 +26,12 @@ export interface Episode {
   youtube: YouTubeMeta;
 }
 export interface Anchor {
-  id: "a" | "b";
+  id: "a" | "b" | "c";
   name: string;
 }
 export interface Caption {
   endFrame: number;
-  speaker: "a" | "b";
+  speaker: "a" | "b" | "c";
   startFrame: number;
   text: string;
 }
@@ -58,7 +58,8 @@ export interface Scene {
   alert: string;
   alertFrames: number;
   bullets: string[];
-  category: ("AI" | "Tech" | "Biotech") | null;
+  category: ("AI" | "Tech" | "Biotech" | "Markets") | null;
+  chart: EpQuote | null;
   durationInFrames: number;
   followUp: boolean;
   headline: string;
@@ -66,10 +67,12 @@ export interface Scene {
   narration: string;
   options: string[];
   reveal: string;
+  revealNote: string;
+  revealQuestion: string;
   source: string;
   startFrame: number;
   total: number;
-  type: "coldopen" | "intro" | "market" | "explainer" | "news" | "quiz" | "outro";
+  type: "open" | "coldopen" | "intro" | "market" | "explainer" | "news" | "handoff" | "deep_dive" | "quiz" | "outro";
 }
 export interface ShortSpec {
   clips: ShortClip[];

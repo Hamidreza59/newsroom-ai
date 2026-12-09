@@ -105,7 +105,7 @@ def test_provider_selection(monkeypatch):
     settings.tts_provider = "polly"
     tts = make_tts(settings)
     assert isinstance(tts, PollyTts)
-    assert tts.voices == {"a": "Ruth", "b": "Matthew"}
+    assert tts.voices == {"a": "Ruth", "b": "Matthew", "c": "Stephen"}
     assert tts.engine == "generative"
 
 
@@ -114,7 +114,17 @@ def test_provider_uses_explicit_polly_voices(monkeypatch):
     settings = Settings()
     settings.tts_provider = "polly"
     settings.anchor_a_voice, settings.anchor_b_voice = "Joanna", "Stephen"
-    assert make_tts(settings).voices == {"a": "Joanna", "b": "Stephen"}
+    assert make_tts(settings).voices == {"a": "Joanna", "b": "Stephen", "c": "Stephen"}
+
+
+def test_theo_voice_is_configurable_and_kokoro_default(monkeypatch):
+    monkeypatch.delenv("ANCHOR_C_VOICE", raising=False)
+    monkeypatch.delenv("ANCHOR_C_NAME", raising=False)
+    settings = Settings()
+    assert (settings.anchor_c_name, settings.anchor_c_voice) == ("Theo", "bm_george")
+    monkeypatch.setattr("boto3.client", lambda *a, **k: FakePolly())
+    settings.tts_provider, settings.anchor_c_voice = "polly", "Gregory"
+    assert make_tts(settings).voices["c"] == "Gregory"
 
 
 def test_kokoro_remains_default(monkeypatch):

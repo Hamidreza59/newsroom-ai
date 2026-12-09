@@ -40,7 +40,7 @@ async def test_mcp_server_tools_in_process(offline_settings):
     mcp_server.segments.cache_clear()
     async with Client(mcp_server.server) as client:
         names = {t.name for t in (await client.list_tools()).tools}
-        assert {"get_market_snapshot", "get_ai_tech_news", "get_site_news", "get_price_history",
+        assert {"get_market_snapshot", "get_ai_tech_news", "get_site_news", "get_desk_news", "get_price_history",
                 "search_news_archive",
                 "search_style_guide", "record_coverage", "get_article_details",
                 "search_explainers", "record_segment", "recent_segments"} <= names
@@ -63,29 +63,41 @@ async def test_offline_pipeline_end_to_end(offline_settings):
     assert episode["durationInFrames"] / episode["fps"] <= offline_settings.max_seconds
     scenes = episode["scenes"]
     types = [s["type"] for s in scenes]
-    assert types[:3] == ["coldopen", "intro", "market"] and types[-2:] == ["quiz", "outro"]
+    assert types[:4] == ["open", "coldopen", "intro", "market"] and types[-2:] == ["quiz", "outro"]
+    assert scenes[0]["startFrame"] == 0 and 5 * episode["fps"] <= scenes[0]["durationInFrames"] <= 6.5 * episode["fps"]
+    assert min(c["startFrame"] for c in episode["captions"]) >= scenes[0]["durationInFrames"]
     assert "explainer" in types
+    assert types[types.index("handoff") + 1] == "deep_dive"
+    handoff = next(s for s in scenes if s["type"] == "handoff")
+    assert "what Theo has for us today" in handoff["narration"]
     for prev, nxt in itertools.pairwise(scenes):
         assert prev["startFrame"] + prev["durationInFrames"] == nxt["startFrame"]
     assert all(c["endFrame"] <= episode["durationInFrames"] for c in episode["captions"])
     assert "not financial or medical advice" in scenes[-1]["narration"]
-    assert {c["speaker"] for c in episode["captions"]} == {"a", "b"}
-    assert [a["name"] for a in episode["anchors"]] == ["Maya", "Leo"]
+    assert {c["speaker"] for c in episode["captions"]} == {"a", "b", "c"}
+    assert [a["name"] for a in episode["anchors"]] == ["Maya", "Leo", "Theo"]
     assert episode["short"]["durationInFrames"] <= 58 * episode["fps"]
 
     report = json.loads((out / "run_report.json").read_text())
     assert report["models"] == {"fast": "mock", "smart": "mock"}
-    assert {"market", "scout", "editor", "package", "publish"} <= {
+    assert {"market", "finance_desk", "ai_desk", "bio_desk", "assignment", "deep_dive", "editor",
+            "package", "publish"} <= {
         s["name"] for s in map(json.loads, (out / "trace.jsonl").read_text().splitlines())}
     assert json.loads((out / "guardrails.json").read_text())["needs_review"] is False
     yt = json.loads((out / "youtube.json").read_text())
     assert "0:00 Intro" in yt["description"] and len(yt["title"]) <= 100
+    assert "Wait" not in yt["description"] and "0:00 open" not in yt["description"].lower()
+    assert "Deep Dive with Theo" in yt["description"]
     assert (out / "captions.srt").read_text().startswith("1\n00:00:")
 
     publisher.cmd_build(argparse.Namespace(date=day.isoformat()))
     post = json.loads((out / "web" / "post.json").read_text())
     assert post["sources"] and all(s["url"].startswith("http") for s in post["sources"])
+    assert "previous" not in post["quiz"]
     assert post["quiz"]["answer"] and post["chapters"][0]["title"] == "Intro"
+    assert "Deep Dive with Theo" in [c["title"] for c in post["chapters"]]
+    assert post["deep_dive"]["host"] == "Theo"
+    assert "## Deep Dive with Theo" in (out / "web" / "post.md").read_text()
     assert (out / "web" / "post.md").read_text().startswith("# ")
     feed = json.loads((offline_settings.out_dir / "web" / "index.json").read_text())
     assert [e["date"] for e in feed] == ["2026-11-23"]

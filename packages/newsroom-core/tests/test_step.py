@@ -94,3 +94,19 @@ def test_main_substitutes_date_and_skips_s3(monkeypatch, tmp_path):
     except SystemExit as exc:
         assert exc.code == 0
     assert marker.read_text() == "2026-01-02"
+
+
+def test_demo_site_prefix_never_touches_out(tmp_path):
+    s3 = FakeS3({"demo/web/index.json": b"old", "out/web/index.json": b"live"})
+    code = step.run_step(
+        s3, "b", "2026-12-08", tmp_path / "out", tmp_path / "data", ["web"], ["site"],
+        False, py(
+            f"import pathlib; o=pathlib.Path(r'{tmp_path}/out'); d=o/'2026-12-08'/'web';"
+            "d.mkdir(parents=True); (d/'post.json').write_text('p');"
+            "assert (o/'web'/'index.json').read_text()=='old'; (o/'web'/'index.json').write_text('new')"),
+        site_prefix="demo")
+    assert code == 0
+    assert s3.objects["demo/web/index.json"] == b"new"
+    assert s3.objects["demo/2026-12-08/web/post.json"] == b"p"
+    assert s3.objects["out/web/index.json"] == b"live"
+    assert not [k for k in s3.objects if k.startswith("out/2026")]

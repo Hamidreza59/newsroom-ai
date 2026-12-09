@@ -216,6 +216,23 @@ describe("NewsroomPipelineStack", () => {
     expect(Object.keys(tasksByService(demo))).not.toContain("youtube");
   });
 
+  it("demo mode publishes to demo/ and cannot write the live out/ prefix", () => {
+    const demo = build({ pipelineMode: "demo" });
+    const t = tasksByService(demo).publisher;
+    const command = t.def.Properties.ContainerDefinitions[0].Command as string[];
+    expect(command[command.indexOf("--site-prefix") + 1]).toBe("demo");
+    const objects = roleStatements(demo, t.logicalId, "TaskRoleArn").find((s) => actionsOf(s).includes("s3:PutObject"))!;
+    const resource = JSON.stringify(objects.Resource);
+    expect(resource).toContain("demo/*");
+    expect(resource).not.toContain("out/*");
+    const live = tasksByService(template).publisher.def.Properties.ContainerDefinitions[0].Command as string[];
+    expect(live[live.indexOf("--site-prefix") + 1]).toBe("out");
+  });
+
+  it("does not grant the nonexistent bedrock:Converse actions", () => {
+    expect(JSON.stringify(template.toJSON())).not.toContain("bedrock:Converse");
+  });
+
   it("publishes to the newsroom-pipeline topic with an email subscription", () => {
     template.hasResourceProperties("AWS::SNS::Topic", { TopicName: "newsroom-pipeline" });
     template.hasResourceProperties("AWS::SNS::Subscription", { Protocol: "email", Endpoint: "hello@aeqora.ai" });

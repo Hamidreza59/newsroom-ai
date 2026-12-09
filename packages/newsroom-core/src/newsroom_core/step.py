@@ -85,13 +85,13 @@ def save_state(s3, bucket: str, data_dir: Path) -> bool:
 
 
 def run_step(s3, bucket: str, date: str, out_dir: Path, data_dir: Path, pulls: list[str],
-             pushes: list[str], state: bool, command: list[str]) -> int:
+             pushes: list[str], state: bool, command: list[str], site_prefix: str = "out") -> int:
     episode = out_dir / date
     web = out_dir / "web"
     if "episodes" in pulls:
         log.info("pulled %d files for %s", download_prefix(s3, bucket, f"episodes/{date}/", episode), date)
     if "web" in pulls:
-        download_prefix(s3, bucket, "out/web/", web)
+        download_prefix(s3, bucket, f"{site_prefix}/web/", web)
     if state:
         log.info("state restored: %s", restore_state(s3, bucket, data_dir))
     before_episode, before_web = snapshot(episode), snapshot(web)
@@ -108,8 +108,8 @@ def run_step(s3, bucket: str, date: str, out_dir: Path, data_dir: Path, pulls: l
         if "episodes" in pushes:
             upload_changed(s3, bucket, episode, f"episodes/{date}/", before_episode)
         if "site" in pushes:
-            upload_changed(s3, bucket, episode, f"out/{date}/", before_episode, SITE_EXCLUDES)
-            upload_changed(s3, bucket, web, "out/web/", before_web)
+            upload_changed(s3, bucket, episode, f"{site_prefix}/{date}/", before_episode, SITE_EXCLUDES)
+            upload_changed(s3, bucket, web, f"{site_prefix}/web/", before_web)
         if state and snapshot(data_dir).get("newsroom.db") != before_db:
             save_state(s3, bucket, data_dir)
     except Exception:
@@ -131,6 +131,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--date", default=os.environ.get("DATE") or _today())
     p.add_argument("--pull", action="append", choices=PULLS, default=[])
     p.add_argument("--push", action="append", choices=PUSHES, default=[])
+    p.add_argument("--site-prefix", default="out", help="S3 prefix for site content (demo runs use demo)")
     p.add_argument("--state", action="store_true", help="restore and save state/newsroom.db")
     p.add_argument("command", nargs=argparse.REMAINDER)
     return p
@@ -154,4 +155,4 @@ def main(argv: list[str] | None = None) -> None:
 
     s3 = boto3.client("s3")
     sys.exit(run_step(s3, bucket, args.date, out_dir, data_dir, args.pull, args.push,
-                      args.state, command))
+                      args.state, command, args.site_prefix))

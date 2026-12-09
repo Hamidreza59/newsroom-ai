@@ -75,7 +75,7 @@ The YouTube credentials are SecureString parameters created by hand (see `servic
 | `bedrockFastModel` | `bedrockModel` | Cheaper model for fast steps (`BEDROCK_FAST_MODEL`) |
 | `ttsProvider` | `polly` | `TTS_PROVIDER` for the voice task |
 | `youtubePrivacy` | `private` | `private`, `unlisted` or `public` |
-| `pipelineMode` | `live` if `bedrockModel` is set, else `demo` | `demo` runs offline mock providers with silent audio and no YouTube step (it still publishes the mock episode to the site); `live` is the real chain. `live` without `bedrockModel` fails at synth |
+| `pipelineMode` | `live` if `bedrockModel` is set, else `demo` | `demo` runs offline mock providers with silent audio and no YouTube step (the mock episode is published only under `demo/` in the bucket, never the live `out/` prefix, and the demo publisher role cannot write `out/`); `live` is the real chain. `live` without `bedrockModel` fails at synth |
 | `pipelineImageTag` | `latest` | Image tag the tasks run |
 | `scheduleEnabled` | `false` | `true` enables the weekday schedule |
 | `notifyEmail` | `hello@aeqora.ai` | SNS subscriber |
@@ -108,7 +108,7 @@ Push to `main` first so GitHub Actions builds the five service images, and confi
 | publisher + youtube, ~5 min total, 0.5 vCPU / 1 GB | $0.001 | $0.002 |
 | **Per run** | **~$0.03** | **~$0.10** |
 
-Fargate is ~$0.7 (Spot) to ~$2.2 (on-demand) a month. Bedrock is model-dependent (roughly $1-3), Polly neural about $2 (less with the standard voice or free tier), ECR and logs under $0.5. Pipeline total about **$2-6/month** on top of the ~$12 site, so under $25 with the budget alert at $20.
+Fargate is ~$0.7 (Spot) to ~$2.2 (on-demand) a month. Bedrock is model-dependent (roughly $1-3), Polly about $3-4 with the default generative engine (about half with `POLLY_ENGINE=neural`), ECR and logs under $0.5. Pipeline total about **$3-8/month** on top of the ~$12 site, so under $25 with the budget alert at $20.
 
 ## Prerequisites
 

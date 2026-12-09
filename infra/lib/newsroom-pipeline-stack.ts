@@ -113,8 +113,8 @@ export class NewsroomPipelineStack extends cdk.Stack {
         cpu: 512,
         memoryMiB: 1024,
         entryPoint: PY_STEP,
-        command: ["--pull", "episodes", "--pull", "web", "--push", "site", "--", "newsroom-publisher", "build", "--date", "{date}"],
-        s3Prefixes: ["episodes", "out"],
+        command: ["--pull", "episodes", "--pull", "web", "--push", "site", "--site-prefix", demo ? "demo" : "out", "--", "newsroom-publisher", "build", "--date", "{date}"],
+        s3Prefixes: ["episodes", demo ? "demo" : "out"],
       },
       ...(demo
         ? []
@@ -283,7 +283,7 @@ export class NewsroomPipelineStack extends cdk.Stack {
     if (name === "agents") {
       role.addToPrincipalPolicy(
         new iam.PolicyStatement({
-          actions: ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream", "bedrock:Converse*"],
+          actions: ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
           resources: [
             ...BEDROCK_REGIONS.map((region) => `arn:${this.partition}:bedrock:${region}::foundation-model/*`),
             `arn:${this.partition}:bedrock:us-east-1:${this.account}:inference-profile/*`,

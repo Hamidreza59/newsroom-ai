@@ -982,6 +982,7 @@ name = "newsroom-voice"
 version = "0.2.0"
 source = { editable = "services/voice" }
 dependencies = [
+    { name = "boto3" },
     { name = "kokoro-onnx" },
     { name = "newsroom-core" },
     { name = "numpy" },
@@ -990,6 +991,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "boto3", specifier = ">=1.35" },
     { name = "kokoro-onnx", specifier = ">=0.5" },
     { name = "newsroom-core", editable = "packages/newsroom-core" },
     { name = "numpy", specifier = ">=2.0" },

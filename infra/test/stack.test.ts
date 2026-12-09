@@ -7,7 +7,7 @@ const defaults: NewsroomLaunchStackProps = {
   env: { region: "us-east-1" },
   instanceType: "t4g.micro",
   budgetEmail: "test@example.com",
-  monthlyBudgetUsd: 20,
+  monthlyBudgetUsd: 25,
   githubRepo: "Hamidreza59/newsroom-ai",
   githubSubPrefix: "repo:Hamidreza59@8699424/newsroom-ai@1470544678",
   githubBranch: "main",
@@ -77,7 +77,10 @@ describe("NewsroomLaunchStack", () => {
           ],
         }),
         LifecycleConfiguration: {
-          Rules: [Match.objectLike({ NoncurrentVersionExpiration: { NoncurrentDays: 30 } })],
+          Rules: [
+            Match.objectLike({ NoncurrentVersionExpiration: { NoncurrentDays: 30 } }),
+            Match.objectLike({ Prefix: "episodes/", ExpirationInDays: 14, Status: "Enabled" }),
+          ],
         },
       },
     });
@@ -90,9 +93,9 @@ describe("NewsroomLaunchStack", () => {
     });
   });
 
-  it("creates three retained, scanned ECR repositories", () => {
-    template.resourceCountIs("AWS::ECR::Repository", 3);
-    for (const name of ["web", "api", "mcp"]) {
+  it("creates eight retained, scanned ECR repositories", () => {
+    template.resourceCountIs("AWS::ECR::Repository", 8);
+    for (const name of ["web", "api", "mcp", "agents", "voice", "studio", "publisher", "youtube"]) {
       template.hasResource("AWS::ECR::Repository", {
         DeletionPolicy: "Retain",
         Properties: {
@@ -103,12 +106,31 @@ describe("NewsroomLaunchStack", () => {
     }
   });
 
+  it("keeps only the last 2 images of each pipeline service", () => {
+    for (const name of ["agents", "voice", "studio", "publisher", "youtube"]) {
+      template.hasResourceProperties("AWS::ECR::Repository", {
+        RepositoryName: `newsroom/${name}`,
+        LifecyclePolicy: { LifecyclePolicyText: Match.stringLikeRegexp('"countNumber":2') },
+      });
+    }
+  });
+
+  it("instance role pulls only the site images", () => {
+    const policies = JSON.stringify(template.findResources("AWS::IAM::Policy").InstanceRoleDefaultPolicy1531605C);
+    expect(policies).not.toContain("Repoagents");
+  });
+
+  it("keeps the instance and bucket logical ids stable", () => {
+    expect(Object.keys(template.findResources("AWS::EC2::Instance"))).toEqual(["HostB4E45AD73e20fcaf4f58995e"]);
+    expect(Object.keys(template.findResources("AWS::S3::Bucket"))).toEqual(["ContentBucket52D4B12C"]);
+  });
+
   it("creates the monthly budget with 80% actual and 100% forecasted alerts", () => {
     template.hasResourceProperties("AWS::Budgets::Budget", {
       Budget: Match.objectLike({
         BudgetType: "COST",
         TimeUnit: "MONTHLY",
-        BudgetLimit: { Amount: 20, Unit: "USD" },
+        BudgetLimit: { Amount: 25, Unit: "USD" },
       }),
       NotificationsWithSubscribers: [
         Match.objectLike({
@@ -174,7 +196,7 @@ describe("NewsroomLaunchStack", () => {
   it("exports the identifiers needed for deployment", () => {
     const outputs = Object.keys(template.toJSON().Outputs);
     expect(outputs).toEqual(
-      expect.arrayContaining(["InstanceId", "ContentBucketName", "DeployRoleArn", "RepoUriweb", "RepoUriapi", "RepoUrimcp"]),
+      expect.arrayContaining(["InstanceId", "ContentBucketName", "DeployRoleArn", "RepoUriweb", "RepoUriapi", "RepoUrimcp", "RepoUriagents", "RepoUriyoutube"]),
     );
   });
 });

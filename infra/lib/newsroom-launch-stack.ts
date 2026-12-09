@@ -19,10 +19,17 @@ export interface NewsroomLaunchStackProps extends cdk.StackProps {
   createOidcProvider: boolean;
 }
 
-const REPOSITORIES = ["web", "api", "mcp"] as const;
+export const PIPELINE_SERVICES = ["agents", "voice", "studio", "publisher", "youtube"] as const;
+export type PipelineService = (typeof PIPELINE_SERVICES)[number];
+const SITE_REPOSITORIES = ["web", "api", "mcp"] as const;
+const REPOSITORIES = [...SITE_REPOSITORIES, ...PIPELINE_SERVICES] as const;
 const OIDC_HOST = "token.actions.githubusercontent.com";
 
 export class NewsroomLaunchStack extends cdk.Stack {
+  readonly vpc: ec2.IVpc;
+  readonly bucket: s3.IBucket;
+  readonly pipelineRepos: Record<PipelineService, ecr.IRepository>;
+
   constructor(scope: Construct, id: string, props: NewsroomLaunchStackProps) {
     super(scope, id, props);
 
@@ -37,6 +44,12 @@ export class NewsroomLaunchStack extends cdk.Stack {
           noncurrentVersionExpiration: cdk.Duration.days(30),
           abortIncompleteMultipartUploadAfter: cdk.Duration.days(7),
         },
+        {
+          id: "expire-episodes",
+          prefix: "episodes/",
+          expiration: cdk.Duration.days(14),
+          noncurrentVersionExpiration: cdk.Duration.days(1),
+        },
       ],
     });
 
@@ -48,7 +61,11 @@ export class NewsroomLaunchStack extends cdk.Stack {
           imageScanOnPush: true,
           removalPolicy: cdk.RemovalPolicy.RETAIN,
           emptyOnDelete: false,
-          lifecycleRules: [{ description: "Keep the last 10 images", maxImageCount: 10 }],
+          lifecycleRules: [
+            (PIPELINE_SERVICES as readonly string[]).includes(name)
+              ? { description: "Keep the last 2 images", maxImageCount: 2 }
+              : { description: "Keep the last 10 images", maxImageCount: 10 },
+          ],
         }),
       ]),
     ) as Record<(typeof REPOSITORIES)[number], ecr.Repository>;
@@ -60,6 +77,12 @@ export class NewsroomLaunchStack extends cdk.Stack {
       subnetConfiguration: [{ name: "public", subnetType: ec2.SubnetType.PUBLIC, cidrMask: 24 }],
     });
 
+    this.vpc = vpc;
+    this.bucket = bucket;
+    this.pipelineRepos = Object.fromEntries(
+      PIPELINE_SERVICES.map((name) => [name, repos[name]]),
+    ) as unknown as Record<PipelineService, ecr.IRepository>;
+
     const securityGroup = new ec2.SecurityGroup(this, "InstanceSg", {
       vpc,
       description: "Newsroom host: no inbound, outbound only (Cloudflare Tunnel and SSM)",
@@ -70,7 +93,7 @@ export class NewsroomLaunchStack extends cdk.Stack {
       assumedBy: new iam.ServicePrincipal("ec2.amazonaws.com"),
       managedPolicies: [iam.ManagedPolicy.fromAwsManagedPolicyName("AmazonSSMManagedInstanceCore")],
     });
-    Object.values(repos).forEach((repo) => repo.grantPull(role));
+    SITE_REPOSITORIES.forEach((name) => repos[name].grantPull(role));
     role.addToPolicy(
       new iam.PolicyStatement({
         actions: ["s3:ListBucket"],

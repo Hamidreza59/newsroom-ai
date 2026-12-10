@@ -19,6 +19,7 @@ BLOCKED = [
     "GOP and Democrats clash over AI rules",
     "Super PAC spends millions on a campaign against AI regulation",
     "Tech lobbyists push back on the bill",
+    "campaign donations to senators",
 ]
 ALLOWED = [
     "Nvidia faces SEC, DOJ and Commerce investigations",
@@ -26,6 +27,7 @@ ALLOWED = [
     "FDA approves new gene therapy for a rare disease",
     "Export rules on advanced chips tighten, tariffs rise on imports",
     "Broadcom beats on earnings and issues strong guidance",
+    "Apple launches holiday ad campaign",
 ]
 
 
@@ -90,5 +92,5 @@ def test_editor_rejects_political_scripts_and_dives():
     assert review.political == ["bad"]
     assert Editor(exclude_politics=False).review(script, sample_snapshot()).political == []
     dive = DeepDiveSegment(story_id="d", desk="ai", title="t", points=[], source="S", url="u",
-                           category="AI", lines=[Line(speaker="c", text="The campaign raised money.")])
-    assert any("political" in i for i in Editor().check_dive(dive, "The campaign raised money."))
+                           category="AI", lines=[Line(speaker="c", text="The election campaign raised money.")])
+    assert any("political" in i for i in Editor().check_dive(dive, "The election campaign raised money."))

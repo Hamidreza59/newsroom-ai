@@ -109,7 +109,7 @@ def policy_violation(text: str) -> str | None:
 
 POLITICAL_RE = re.compile(
     r"\b(senators?|congress(?:man|men|woman|women|ional)?|lawmakers?|legislators?|politicians?|"
-    r"campaigns?|campaigning|donations?|donors?|fundrais\w*|elections?|electoral|ballots?|"
+    r"(?:election|political|presidential) campaigns?|campaign (?:trail|finance|donations?|contributions?)|re-election|donations?|donors?|fundrais\w*|elections?|electoral|ballots?|"
     r"midterms?|primaries|gop|democrats?|democratic|republicans?|partisan|pacs?|super pacs?|"
     r"lobby\w*|trump|biden)\b",
     re.IGNORECASE,

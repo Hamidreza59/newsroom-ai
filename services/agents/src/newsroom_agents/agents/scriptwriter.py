@@ -15,6 +15,7 @@ from newsroom_core.models import (
     StoryBatchItem,
     StoryCopy,
 )
+from newsroom_core.text import short_phrase
 
 from newsroom_agents.agents.base import Agent
 from newsroom_agents.guardrails import UNTRUSTED_NOTICE, as_data
@@ -144,10 +145,10 @@ class Scriptwriter(Agent):
         lines = [Line(speaker=lead,
                       text=f"{opener}{item.source} reports: {item.title}. " + " ".join(summary))]
         lines.append(Line(speaker=co, text="That's one to watch."))
-        points = list(summary) or [item.title]
+        points = [short_phrase(x) for x in summary] or [short_phrase(item.title)]
         while len(points) < 3:
             points.append(f"Source: {item.source}" if len(points) == 1 else item.category + " news")
-        return StoryCopy(headline=item.title[:55], points=points[:3], lines=lines)
+        return StoryCopy(headline=item.title, points=points[:3], lines=lines)
 
     def fallback_bookends(self, market: MarketBrief, stories: list[NewsSegment],
                           show_date: date) -> BookendCopy:

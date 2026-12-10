@@ -21,7 +21,7 @@ export const Ticker: React.FC<{ quotes: Quote[]; asOf: string; sample: boolean }
     <div
       style={{
         position: "absolute", left: 0, bottom: 0, width: layout.width, height: layout.tickerH,
-        background: "rgba(4,7,20,0.92)", borderTop: `2px solid ${color.gold}`, overflow: "hidden",
+        background: "#040714", borderTop: `2px solid ${color.gold}`, overflow: "hidden",
         fontFamily: body,
       }}
     >

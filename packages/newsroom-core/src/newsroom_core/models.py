@@ -131,7 +131,9 @@ class DeskReport(BaseModel):
 
 class DeepDiveCopy(BaseModel):
     title: str = Field(description="On-screen title, max 55 characters")
-    points: list[str] = Field(description="Exactly 3 short on-screen points, max 60 chars each")
+    point_happened: str = Field(description="On-screen note for what happened, at most 12 words")
+    point_matters: str = Field(description="On-screen note for why it matters, at most 12 words")
+    point_watch: str = Field(description="On-screen note for what to watch next, at most 12 words")
     happened: str = Field(description="What happened, 2 to 3 sentences")
     matters: str = Field(description="Why it matters, 2 to 3 sentences")
     watch: str = Field(description="What to watch next, 2 sentences")

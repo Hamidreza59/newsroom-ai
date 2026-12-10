@@ -110,7 +110,7 @@ export const DailyShow: React.FC<Episode> = (episode) => {
       <Voice audioFile={episode.audioFile} mouths={episode.mouths ?? {}} captions={episode.captions}>
         {inDive && dive ? (
           <Sequence from={dive.startFrame} durationInFrames={dive.durationInFrames} layout="none">
-            <AnalysisStudio scene={dive} name={host} seed={episode.date} />
+            <AnalysisStudio scene={dive} seed={episode.date} />
             <AnalystTag scene={dive} name={host} frame={frame - dive.startFrame} />
           </Sequence>
         ) : (

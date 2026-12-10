@@ -33,7 +33,7 @@ MEDICAL_RE = re.compile(
 )
 HYPE_RE = re.compile(r"\b(game[- ]changer|revolutionary|insane|mind[- ]blowing)\b", re.IGNORECASE)
 
-HEADLINE_MAX, POINT_MAX, BULLET_MAX = 60, 75, 64
+HEADLINE_MAX, POINT_MAX, BULLET_MAX = 100, 110, 100
 STORY_MAX_WORDS = 85
 DIVE_HARD_MAX_WORDS = 190
 
@@ -156,11 +156,11 @@ def check_story(seg: NewsSegment, material: str = "", extra_known: str = "") -> 
 
 
 def _clip(text: str, limit: int) -> str:
+    """Safety cap at a word boundary; the studio fits text to the screen, so no ellipsis."""
     text = text.strip().rstrip(".")
     if len(text) <= limit:
         return text
-    cut = text[: limit - 1].rsplit(" ", 1)[0]
-    return cut.rstrip(",;:-") + "…"
+    return text[:limit].rsplit(" ", 1)[0].rstrip(",;:-")
 
 
 class Editor:

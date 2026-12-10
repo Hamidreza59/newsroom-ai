@@ -14,6 +14,7 @@ from newsroom_core.models import (
     Quiz,
     QuizDraft,
 )
+from newsroom_core.text import short_phrase
 
 from newsroom_agents.agents.base import Agent
 from newsroom_agents.agents.scriptwriter import first_sentences, lead_for
@@ -94,7 +95,7 @@ class ExplainerAgent(Agent):
 
     def fallback(self, entry: dict) -> ExplainerCopy:
         sentences = first_sentences(entry["text"].split("Keywords:")[0], 4)
-        steps = [s if len(s) <= 60 else s[:57].rsplit(" ", 1)[0] + "…" for s in sentences[:3]]
+        steps = [short_phrase(s, 10) for s in sentences[:3]]
         return ExplainerCopy(
             title=entry["title"][:40],
             steps=steps,
@@ -179,7 +180,7 @@ class QuizMaster(Agent):
                 if q else ""
         sentences = first_sentences(materials.get(draft.story_id, ""), 12)
         hit = next((s for s in sentences if _norm(answer) in _norm(s)), "")
-        return hit if len(hit) <= 160 else hit[:157].rsplit(" ", 1)[0] + "..."
+        return hit if len(hit) <= 160 else short_phrase(hit, 24) + "."
 
     async def previous(self, show_date: str) -> dict:
         """The most recent quiz from the last 7 days, revealed before today's: Monday answers Friday."""

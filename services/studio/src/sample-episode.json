@@ -1,10 +1,10 @@
 {
-  "date": "2026-12-07",
+  "date": "2026-12-09",
   "showName": "Bits & Bulls",
   "fps": 30,
   "width": 1920,
   "height": 1080,
-  "durationInFrames": 7636,
+  "durationInFrames": 7659,
   "audioFile": null,
   "market": {
     "asOf": "2026-12-09",
@@ -533,9 +533,9 @@
     {
       "type": "coldopen",
       "startFrame": 174,
-      "durationInFrames": 224,
-      "narration": "Maya: Open-weight model tops coding benchmark, rivaling close. Leo: Plus, Tesla jumped 5.1 percent. Stay with us.",
-      "headline": "Open-weight model tops coding benchmark, rivaling close",
+      "durationInFrames": 236,
+      "narration": "Maya: Open-weight model tops coding benchmark, rivaling closed systems. Leo: Plus, Tesla jumped 5.1 percent. Stay with us.",
+      "headline": "Open-weight model tops coding benchmark, rivaling closed systems",
       "bullets": [],
       "source": "",
       "category": "AI",
@@ -552,9 +552,9 @@
     },
     {
       "type": "intro",
-      "startFrame": 398,
-      "durationInFrames": 380,
-      "narration": "Maya: Hello and welcome to Bits & Bulls for Monday, December 7. I'm Maya. Leo: And I'm Leo. Today: S&P 500 up 0.3%, and Open-weight model tops coding benchmark, rivaling close.",
+      "startFrame": 410,
+      "durationInFrames": 391,
+      "narration": "Maya: Hello and welcome to Bits & Bulls for Wednesday, December 9. I'm Maya. Leo: And I'm Leo. Today: S&P 500 up 0.3%, and Open-weight model tops coding benchmark, rivaling closed systems.",
       "headline": "Bits & Bulls",
       "bullets": [],
       "source": "",
@@ -572,7 +572,7 @@
     },
     {
       "type": "market",
-      "startFrame": 778,
+      "startFrame": 801,
       "durationInFrames": 646,
       "narration": "Maya: Let's start with the markets. Leo? Leo: It was a quiet day on Wall Street. S&P 500 rose 0.3 percent, Nasdaq fell 0.4 percent, Dow Jones fell 0.1 percent. Leo: In tech, Tesla rose 5.1 percent and Recursion rose 3.2 percent. On the downside, Regeneron fell 4.1 percent.",
       "headline": "S&P 500 up 0.3%",
@@ -596,12 +596,12 @@
     },
     {
       "type": "news",
-      "startFrame": 1424,
+      "startFrame": 1447,
       "durationInFrames": 519,
       "narration": "Maya: Sample Wire reports: Open-weight model tops coding benchmark, rivaling closed systems. A new open-weight language model matched leading proprietary systems on a widely used coding benchmark, while running on a single high-end GPU. Leo: That's one to watch.",
-      "headline": "Open-weight model tops coding benchmark, rivaling close",
+      "headline": "Open-weight model tops coding benchmark, rivaling closed systems",
       "bullets": [
-        "A new open-weight language model matched leading proprietary systems on a…",
+        "A new open-weight language model matched leading proprietary systems",
         "Source: Sample Wire",
         "AI news"
       ],
@@ -620,12 +620,12 @@
     },
     {
       "type": "news",
-      "startFrame": 1943,
+      "startFrame": 1966,
       "durationInFrames": 472,
       "narration": "Leo: Sample Markets Wire reports: Chipmaker shares rally as investors weigh AI demand for data centers. Shares of AI chip suppliers rose after cloud providers raised spending plans for accelerators. Maya: That's one to watch.",
-      "headline": "Chipmaker shares rally as investors weigh AI demand for",
+      "headline": "Chipmaker shares rally as investors weigh AI demand for data centers",
       "bullets": [
-        "Shares of AI chip suppliers rose after cloud providers raised spending…",
+        "Shares of AI chip suppliers rose after cloud providers raised spending plans",
         "Source: Sample Markets Wire",
         "Markets news"
       ],
@@ -644,13 +644,13 @@
     },
     {
       "type": "explainer",
-      "startFrame": 2415,
+      "startFrame": 2438,
       "durationInFrames": 847,
       "narration": "Maya: Time for A.I. in 30 seconds. What is an AI benchmark? Leo: A benchmark is a standard test used to compare AI models, such as a set of coding problems or exam questions. Higher scores suggest a more capable model, but benchmarks only measure what they test, and models can be tuned to score well on them, so real-world testing still matters. Maya: Now you know.",
       "headline": "What is an AI benchmark?",
       "bullets": [
-        "A benchmark is a standard test used to compare AI…",
-        "Higher scores suggest a more capable model, but…"
+        "A benchmark is a standard test used to compare AI",
+        "Higher scores suggest a more capable model"
       ],
       "source": "",
       "category": null,
@@ -667,12 +667,12 @@
     },
     {
       "type": "news",
-      "startFrame": 3262,
+      "startFrame": 3285,
       "durationInFrames": 518,
       "narration": "Maya: Sample Fintech Review reports: Bank rolls out AI assistant to speed up fraud investigations. Analysts at the bank use the assistant to summarize cases, with every decision still made by a human reviewer. Leo: That's one to watch.",
-      "headline": "Bank rolls out AI assistant to speed up fraud investiga",
+      "headline": "Bank rolls out AI assistant to speed up fraud investigations",
       "bullets": [
-        "Analysts at the bank use the assistant to summarize cases, with every…",
+        "Analysts at the bank use the assistant to summarize cases",
         "Source: Sample Fintech Review",
         "AI news"
       ],
@@ -691,12 +691,12 @@
     },
     {
       "type": "news",
-      "startFrame": 3780,
+      "startFrame": 3803,
       "durationInFrames": 507,
       "narration": "Leo: Sample Markets Wire reports: Stocks climb as investors bet on a Fed rate cut. The S&P 500 and Nasdaq rose as traders priced in lower interest rates before the next Fed meeting. Maya: That's one to watch.",
       "headline": "Stocks climb as investors bet on a Fed rate cut",
       "bullets": [
-        "The S&P 500 and Nasdaq rose as traders priced in lower interest rates…",
+        "The S&P 500 and Nasdaq rose as traders priced in lower interest",
         "Source: Sample Markets Wire",
         "Markets news"
       ],
@@ -715,10 +715,10 @@
     },
     {
       "type": "handoff",
-      "startFrame": 4287,
+      "startFrame": 4310,
       "durationInFrames": 126,
       "narration": "Leo: Now let's see what Theo has for us today.",
-      "headline": "Chipmaker unveils inference accelerator aimed at data…",
+      "headline": "Chipmaker unveils inference accelerator aimed at data centers",
       "bullets": [],
       "source": "",
       "category": "AI",
@@ -735,13 +735,13 @@
     },
     {
       "type": "deep_dive",
-      "startFrame": 4413,
+      "startFrame": 4436,
       "durationInFrames": 1897,
       "narration": "Theo: Sample Tech Daily reports: Chipmaker unveils inference accelerator aimed at data centers. The accelerator promises lower cost per token for serving large models and ships to cloud providers next quarter. Theo: Training is when an AI model learns: it processes huge datasets over weeks on thousands of chips, which is very expensive. Inference is when the finished model is used to answer a request. Each answer is cheap, but billions of requests add up, so companies now compete to make inference faster and cheaper with specialised chips and smaller models. It is worth separating what has been confirmed from what is still only expected. Early reports often change as more details come out, so the first version of a story is rarely the last. Theo: What to watch next is whether further reporting confirms the details and how the companies, regulators and customers involved respond. This story is still developing, so check the original source for the latest updates.",
-      "headline": "Chipmaker unveils inference accelerator aimed at data…",
+      "headline": "Chipmaker unveils inference accelerator aimed at data centers",
       "bullets": [
-        "The accelerator promises lower cost per token for…",
-        "Training is when an AI model learns: it processes huge…",
+        "The accelerator promises lower cost per token for serving large models",
+        "Training is when an AI model learns",
         "Watch for follow-up reporting"
       ],
       "source": "Sample Tech Daily",
@@ -759,8 +759,8 @@
     },
     {
       "type": "quiz",
-      "startFrame": 6310,
-      "durationInFrames": 789,
+      "startFrame": 6333,
+      "durationInFrames": 790,
       "narration": "Maya: Last time we asked: Which stock on our watchlist moved the most today? Leo: The answer was B, Nvidia. Nvidia moved 4.2 percent, the biggest watchlist move. Leo: Quiz time! Which stock on our watchlist moved the most today? Maya: Is it A, AMD; B, Palantir; C, Tesla? Tell us in the comments, and we'll reveal the answer on tomorrow's show.",
       "headline": "Which stock on our watchlist moved the most today?",
       "bullets": [],
@@ -783,8 +783,8 @@
     },
     {
       "type": "outro",
-      "startFrame": 7099,
-      "durationInFrames": 537,
+      "startFrame": 7123,
+      "durationInFrames": 536,
       "narration": "Maya: That's Bits & Bulls for today. Leo: Subscribe so you don't miss tomorrow's update. See you then! Leo: This show is for information and entertainment only and is not financial or medical advice. Do your own research before investing.",
       "headline": "",
       "bullets": [],
@@ -804,321 +804,321 @@
   ],
   "captions": [
     {
-      "text": "Open-weight model tops coding benchmark, rivaling close.",
+      "text": "Open-weight model tops coding benchmark, rivaling closed systems.",
       "speaker": "a",
       "startFrame": 186,
-      "endFrame": 267
+      "endFrame": 278
     },
     {
       "text": "Plus, Tesla jumped 5.1 percent.",
       "speaker": "b",
-      "startFrame": 277,
-      "endFrame": 335
+      "startFrame": 289,
+      "endFrame": 346
     },
     {
       "text": "Stay with us.",
       "speaker": "b",
-      "startFrame": 341,
-      "endFrame": 376
+      "startFrame": 352,
+      "endFrame": 387
     },
     {
-      "text": "Hello and welcome to Bits & Bulls for Monday, December 7.",
+      "text": "Hello and welcome to Bits & Bulls for Wednesday, December 9.",
       "speaker": "a",
-      "startFrame": 398,
-      "endFrame": 525
+      "startFrame": 410,
+      "endFrame": 537
     },
     {
       "text": "I'm Maya.",
       "speaker": "a",
-      "startFrame": 531,
-      "endFrame": 554
+      "startFrame": 543,
+      "endFrame": 566
     },
     {
       "text": "And I'm Leo.",
       "speaker": "b",
-      "startFrame": 565,
-      "endFrame": 599
+      "startFrame": 576,
+      "endFrame": 611
     },
     {
-      "text": "Today: S&P 500 up 0.3%, and Open-weight model tops coding benchmark, rivaling close.",
+      "text": "Today: S&P 500 up 0.3%, and Open-weight model tops coding benchmark, rivaling closed systems.",
       "speaker": "b",
-      "startFrame": 605,
-      "endFrame": 755
+      "startFrame": 617,
+      "endFrame": 778
     },
     {
       "text": "Let's start with the markets.",
       "speaker": "a",
-      "startFrame": 830,
-      "endFrame": 888
+      "startFrame": 853,
+      "endFrame": 911
     },
     {
       "text": "Leo?",
       "speaker": "a",
-      "startFrame": 894,
-      "endFrame": 912
+      "startFrame": 917,
+      "endFrame": 935
     },
     {
       "text": "It was a quiet day on Wall Street.",
       "speaker": "b",
-      "startFrame": 922,
-      "endFrame": 1015
+      "startFrame": 945,
+      "endFrame": 1038
     },
     {
       "text": "S&P 500 rose 0.3 percent, Nasdaq fell 0.4 percent, Dow Jones fell 0.1 percent.",
       "speaker": "b",
-      "startFrame": 1021,
-      "endFrame": 1182
+      "startFrame": 1044,
+      "endFrame": 1205
     },
     {
       "text": "In tech, Tesla rose 5.1 percent and Recursion rose 3.2 percent.",
       "speaker": "b",
-      "startFrame": 1188,
-      "endFrame": 1315
+      "startFrame": 1211,
+      "endFrame": 1338
     },
     {
       "text": "On the downside, Regeneron fell 4.1 percent.",
       "speaker": "b",
-      "startFrame": 1321,
-      "endFrame": 1402
+      "startFrame": 1344,
+      "endFrame": 1425
     },
     {
       "text": "Sample Wire reports: Open-weight model tops coding benchmark, rivaling closed systems.",
       "speaker": "a",
-      "startFrame": 1477,
-      "endFrame": 1604
+      "startFrame": 1500,
+      "endFrame": 1627
     },
     {
       "text": "A new open-weight language model matched leading proprietary systems on a widely used coding benchmark, while running on a single high-end GPU.",
       "speaker": "a",
-      "startFrame": 1610,
-      "endFrame": 1864
+      "startFrame": 1633,
+      "endFrame": 1887
     },
     {
       "text": "That's one to watch.",
       "speaker": "b",
-      "startFrame": 1874,
-      "endFrame": 1920
+      "startFrame": 1897,
+      "endFrame": 1943
     },
     {
       "text": "Sample Markets Wire reports: Chipmaker shares rally as investors weigh AI demand for data centers.",
       "speaker": "b",
-      "startFrame": 1995,
-      "endFrame": 2168
+      "startFrame": 2018,
+      "endFrame": 2191
     },
     {
       "text": "Shares of AI chip suppliers rose after cloud providers raised spending plans for accelerators.",
       "speaker": "b",
-      "startFrame": 2174,
-      "endFrame": 2336
+      "startFrame": 2197,
+      "endFrame": 2359
     },
     {
       "text": "That's one to watch.",
       "speaker": "a",
-      "startFrame": 2346,
-      "endFrame": 2393
+      "startFrame": 2370,
+      "endFrame": 2416
     },
     {
       "text": "Time for A.I. in 30 seconds.",
       "speaker": "a",
-      "startFrame": 2468,
-      "endFrame": 2537
+      "startFrame": 2491,
+      "endFrame": 2560
     },
     {
       "text": "What is an AI benchmark?",
       "speaker": "a",
-      "startFrame": 2543,
-      "endFrame": 2601
+      "startFrame": 2566,
+      "endFrame": 2624
     },
     {
       "text": "A benchmark is a standard test used to compare AI models, such as a set of coding problems or exam questions.",
       "speaker": "b",
-      "startFrame": 2611,
-      "endFrame": 2853
+      "startFrame": 2634,
+      "endFrame": 2876
     },
     {
       "text": "Higher scores suggest a more capable model, but benchmarks only measure what they test, and models can be tuned to score well on them, so real-world testing still matters.",
       "speaker": "b",
-      "startFrame": 2859,
-      "endFrame": 3194
+      "startFrame": 2882,
+      "endFrame": 3217
     },
     {
       "text": "Now you know.",
       "speaker": "a",
-      "startFrame": 3204,
-      "endFrame": 3239
+      "startFrame": 3228,
+      "endFrame": 3262
     },
     {
       "text": "Sample Fintech Review reports: Bank rolls out AI assistant to speed up fraud investigations.",
       "speaker": "a",
-      "startFrame": 3314,
-      "endFrame": 3476
+      "startFrame": 3337,
+      "endFrame": 3499
     },
     {
       "text": "Analysts at the bank use the assistant to summarize cases, with every decision still made by a human reviewer.",
       "speaker": "a",
-      "startFrame": 3482,
-      "endFrame": 3701
+      "startFrame": 3505,
+      "endFrame": 3724
     },
     {
       "text": "That's one to watch.",
       "speaker": "b",
-      "startFrame": 3711,
-      "endFrame": 3757
+      "startFrame": 3734,
+      "endFrame": 3781
     },
     {
       "text": "Sample Markets Wire reports: Stocks climb as investors bet on a Fed rate cut.",
       "speaker": "b",
-      "startFrame": 3832,
-      "endFrame": 3994
+      "startFrame": 3856,
+      "endFrame": 4017
     },
     {
       "text": "The S&P 500 and Nasdaq rose as traders priced in lower interest rates before the next Fed meeting.",
       "speaker": "b",
-      "startFrame": 4000,
-      "endFrame": 4208
+      "startFrame": 4023,
+      "endFrame": 4231
     },
     {
       "text": "That's one to watch.",
       "speaker": "a",
-      "startFrame": 4218,
-      "endFrame": 4264
+      "startFrame": 4241,
+      "endFrame": 4287
     },
     {
       "text": "Now let's see what Theo has for us today.",
       "speaker": "b",
-      "startFrame": 4287,
-      "endFrame": 4391
+      "startFrame": 4310,
+      "endFrame": 4414
     },
     {
       "text": "Sample Tech Daily reports: Chipmaker unveils inference accelerator aimed at data centers.",
       "speaker": "c",
-      "startFrame": 4428,
-      "endFrame": 4567
+      "startFrame": 4451,
+      "endFrame": 4590
     },
     {
       "text": "The accelerator promises lower cost per token for serving large models and ships to cloud providers next quarter.",
       "speaker": "c",
-      "startFrame": 4573,
-      "endFrame": 4780
+      "startFrame": 4596,
+      "endFrame": 4803
     },
     {
       "text": "Training is when an AI model learns: it processes huge datasets over weeks on thousands of chips, which is very expensive.",
       "speaker": "c",
-      "startFrame": 4786,
-      "endFrame": 5029
+      "startFrame": 4809,
+      "endFrame": 5052
     },
     {
       "text": "Inference is when the finished model is used to answer a request.",
       "speaker": "c",
-      "startFrame": 5035,
-      "endFrame": 5173
+      "startFrame": 5058,
+      "endFrame": 5196
     },
     {
       "text": "Each answer is cheap, but billions of requests add up, so companies now compete to make inference faster and cheaper with specialised chips and smaller models.",
       "speaker": "c",
-      "startFrame": 5179,
-      "endFrame": 5479
+      "startFrame": 5202,
+      "endFrame": 5502
     },
     {
       "text": "It is worth separating what has been confirmed from what is still only expected.",
       "speaker": "c",
-      "startFrame": 5485,
-      "endFrame": 5647
+      "startFrame": 5508,
+      "endFrame": 5670
     },
     {
       "text": "Early reports often change as more details come out, so the first version of a story is rarely the last.",
       "speaker": "c",
-      "startFrame": 5653,
-      "endFrame": 5883
+      "startFrame": 5676,
+      "endFrame": 5907
     },
     {
       "text": "What to watch next is whether further reporting confirms the details and how the companies, regulators and customers involved respond.",
       "speaker": "c",
-      "startFrame": 5889,
-      "endFrame": 6120
+      "startFrame": 5913,
+      "endFrame": 6143
     },
     {
       "text": "This story is still developing, so check the original source for the latest updates.",
       "speaker": "c",
-      "startFrame": 6126,
-      "endFrame": 6288
+      "startFrame": 6149,
+      "endFrame": 6311
     },
     {
       "text": "Last time we asked: Which stock on our watchlist moved the most today?",
       "speaker": "a",
-      "startFrame": 6363,
-      "endFrame": 6513
+      "startFrame": 6386,
+      "endFrame": 6536
     },
     {
       "text": "The answer was B, Nvidia.",
       "speaker": "b",
-      "startFrame": 6523,
-      "endFrame": 6581
+      "startFrame": 6546,
+      "endFrame": 6604
     },
     {
       "text": "Nvidia moved 4.2 percent, the biggest watchlist move.",
       "speaker": "b",
-      "startFrame": 6587,
-      "endFrame": 6679
+      "startFrame": 6610,
+      "endFrame": 6702
     },
     {
       "text": "Quiz time!",
       "speaker": "b",
-      "startFrame": 6685,
-      "endFrame": 6708
+      "startFrame": 6708,
+      "endFrame": 6731
     },
     {
       "text": "Which stock on our watchlist moved the most today?",
       "speaker": "b",
-      "startFrame": 6714,
-      "endFrame": 6818
+      "startFrame": 6737,
+      "endFrame": 6841
     },
     {
       "text": "Is it A, AMD; B, Palantir; C, Tesla?",
       "speaker": "a",
-      "startFrame": 6829,
-      "endFrame": 6921
+      "startFrame": 6852,
+      "endFrame": 6944
     },
     {
       "text": "Tell us in the comments, and we'll reveal the answer on tomorrow's show.",
       "speaker": "a",
-      "startFrame": 6927,
-      "endFrame": 7077
+      "startFrame": 6950,
+      "endFrame": 7100
     },
     {
       "text": "That's Bits & Bulls for today.",
       "speaker": "a",
-      "startFrame": 7099,
-      "endFrame": 7169
+      "startFrame": 7123,
+      "endFrame": 7192
     },
     {
       "text": "Subscribe so you don't miss tomorrow's update.",
       "speaker": "b",
-      "startFrame": 7179,
-      "endFrame": 7260
+      "startFrame": 7202,
+      "endFrame": 7283
     },
     {
       "text": "See you then!",
       "speaker": "b",
-      "startFrame": 7266,
-      "endFrame": 7301
+      "startFrame": 7289,
+      "endFrame": 7324
     },
     {
       "text": "This show is for information and entertainment only and is not financial or medical advice.",
       "speaker": "b",
-      "startFrame": 7307,
-      "endFrame": 7480
+      "startFrame": 7330,
+      "endFrame": 7503
     },
     {
       "text": "Do your own research before investing.",
       "speaker": "b",
-      "startFrame": 7486,
-      "endFrame": 7555
+      "startFrame": 7509,
+      "endFrame": 7578
     }
   ],
   "youtube": {
-    "title": "S&P 500 up 0.3% · Open-weight model tops coding benchmark, rivaling close | Bits & Bulls Dec 7",
-    "description": "Bits & Bulls: your daily briefing on the stock market and the biggest AI, tech and biotech stories, for Monday, December 7, 2026, with Maya and Leo, plus a deep dive with Theo.\n\nChapters\n0:00 Intro\n0:25 Markets: S&P 500 up 0.3%\n0:47 Open-weight model tops coding benchmark, rivaling close\n1:04 Chipmaker shares rally as investors weigh AI demand for\n1:20 AI in 30 seconds: What is an AI benchmark?\n1:48 Bank rolls out AI assistant to speed up fraud investiga\n2:06 Stocks climb as investors bet on a Fed rate cut\n2:27 Deep Dive with Theo\n3:30 Daily quiz\n3:56 Wrap-up\n\nSources\n• Open-weight model tops coding benchmark, rivaling close (Sample Wire): https://example.com/sample/0\n• Chipmaker shares rally as investors weigh AI demand for (Sample Markets Wire): https://example.com/sample/12\n• Bank rolls out AI assistant to speed up fraud investiga (Sample Fintech Review): https://example.com/sample/11\n• Stocks climb as investors bet on a Fed rate cut (Sample Markets Wire): https://example.com/sample/8\n• Deep Dive: Chipmaker unveils inference accelerator aimed at data… (Sample Tech Daily): https://example.com/sample/1\n\nMarket data reflects the 2026-12-09 session close.\nThis show is for information and entertainment only and is not financial or medical advice. Do your own research before investing.\nMaya, Leo and Theo are AI-generated characters. Script, voices and animation are produced with AI tools and automated fact checks.\n\n#AI #StockMarket #TechNews",
+    "title": "Open-weight model tops coding benchmark, rivaling closed systems | Bits & Bulls Dec 9, 2026",
+    "description": "Bits & Bulls: your daily briefing on the stock market and the biggest AI, tech and biotech stories, for Wednesday, December 9, 2026, with Maya and Leo, plus a deep dive with Theo.\n\nChapters\n0:00 Intro\n0:26 Markets: S&P 500 up 0.3%\n0:48 Open-weight model tops coding benchmark, rivaling closed systems\n1:05 Chipmaker shares rally as investors weigh AI demand for data centers\n1:21 AI in 30 seconds: What is an AI benchmark?\n1:49 Bank rolls out AI assistant to speed up fraud investigations\n2:06 Stocks climb as investors bet on a Fed rate cut\n2:27 Deep Dive with Theo\n3:31 Daily quiz\n3:57 Wrap-up\n\nSources\n• Open-weight model tops coding benchmark, rivaling closed systems (Sample Wire): https://example.com/sample/0\n• Chipmaker shares rally as investors weigh AI demand for data centers (Sample Markets Wire): https://example.com/sample/12\n• Bank rolls out AI assistant to speed up fraud investigations (Sample Fintech Review): https://example.com/sample/11\n• Stocks climb as investors bet on a Fed rate cut (Sample Markets Wire): https://example.com/sample/8\n• Deep Dive: Chipmaker unveils inference accelerator aimed at data centers (Sample Tech Daily): https://example.com/sample/1\n\nMarket data reflects the 2026-12-09 session close.\nThis show is for information and entertainment only and is not financial or medical advice. Do your own research before investing.\nMaya, Leo and Theo are AI-generated characters. Script, voices and animation are produced with AI tools and automated fact checks.\n\n#AI #StockMarket #TechNews",
     "tags": [
       "AI news",
       "stock market today",
@@ -1150,17 +1150,17 @@
   ],
   "mouths": {},
   "short": {
-    "title": "Open-weight model tops coding benchmark, rivaling close #Shorts",
+    "title": "Open-weight model tops coding benchmark, rivaling closed systems #Shorts",
     "clips": [
       {
         "startFrame": 174,
-        "endFrame": 398
+        "endFrame": 410
       },
       {
-        "startFrame": 1424,
-        "endFrame": 1943
+        "startFrame": 1447,
+        "endFrame": 1966
       }
     ],
-    "durationInFrames": 743
+    "durationInFrames": 755
   }
 }

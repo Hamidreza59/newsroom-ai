@@ -195,7 +195,8 @@ async def test_deep_dive_prefers_a_story_outside_the_rundown():
 
 def finance_copy(extra=""):
     return DeepDiveCopy(
-        title="Stocks climb", points=["a", "b", "c"],
+        title="Stocks climb", point_happened="Stocks rose", point_matters="Rates may fall",
+        point_watch="The Fed meeting",
         happened="Sample Markets Wire reports stocks climbed as investors bet on a Fed rate cut. "
                  "Traders priced in lower interest rates before the next Fed meeting. " + extra,
         matters="Lower interest rates make borrowing cheaper for companies and households. "
@@ -218,7 +219,8 @@ async def test_finance_dive_ends_with_disclaimer_and_stays_in_bounds():
 
 async def test_non_finance_dive_has_no_disclaimer_and_a_too_short_answer_falls_back():
     rs = await reports()
-    short = DeepDiveCopy(title="t", points=["a", "b", "c"], happened="Short.", matters="Short.",
+    short = DeepDiveCopy(title="t", point_happened="a", point_matters="b", point_watch="c",
+                         happened="Short.", matters="Short.",
                          watch="Short.")
     guard = GuardrailLog()
     agent = DeepDive(Scripted(short), FakeTools(), "Show", {"a": "Maya", "b": "Leo", "c": "Theo"},
@@ -232,7 +234,7 @@ async def test_non_finance_dive_has_no_disclaimer_and_a_too_short_answer_falls_b
 
 def test_fit_beats_trims_without_dropping_the_disclaimer():
     long = "A fact that is stated clearly. " * 20
-    beats = fit_beats(DeepDiveCopy(title="t", points=[], happened=long, matters=long,
+    beats = fit_beats(DeepDiveCopy(title="t", point_happened="a", point_matters="b", point_watch="c", happened=long, matters=long,
                                    watch=long + DEEP_DIVE_DISCLAIMER), markets=True)
     text = " ".join(s for b in beats for s in b)
     assert len(text.split()) <= DIVE_MAX_WORDS and text.endswith(DEEP_DIVE_DISCLAIMER)
@@ -271,3 +273,16 @@ async def test_llm_calls_per_run_stay_well_under_the_budget(tmp_path, monkeypatc
                     "quiz-master": 1}
     assert report["llm_calls"]["used"] == sum(used.values()) == 12
     assert report["llm_calls"]["used"] < 0.5 * 25
+
+
+async def test_on_screen_points_are_short_separate_fields_without_ellipses():
+    _, _, _, result = await run_dive()
+    assert len(result.segment.points) == 3
+    for p in [*result.segment.points, result.segment.title]:
+        assert "…" not in p and "..." not in p
+    assert all(len(p.split()) <= 12 for p in result.segment.points)
+    llm = Scripted(finance_copy().model_copy(update={"point_matters": "word " * 30}))
+    rs = await reports()
+    seg = (await DeepDive(llm, FakeTools(), "Show", {"a": "Maya", "b": "Leo", "c": "Theo"}).run(
+        [rs[0]], [], SNAP, "2026-12-09")).segment
+    assert all(len(p.split()) <= 12 for p in seg.points)

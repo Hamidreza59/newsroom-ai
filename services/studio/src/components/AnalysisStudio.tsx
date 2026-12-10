@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
 import { Easing, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import { fitSize } from "../fit";
 import { body, color, display, layout } from "../theme";
 import type { Scene } from "../types";
 import { Pill } from "./Chrome";
@@ -117,26 +118,28 @@ const KeyPoints: React.FC<{ scene: Scene }> = ({ scene }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const labels = ["WHAT HAPPENED", "WHY IT MATTERS", "WATCH NEXT"];
-  const at = [0.1, 0.34, 0.6];
+  const points = scene.bullets.slice(0, 3);
+  const beat = Math.min(2, Math.floor((frame / Math.max(1, scene.durationInFrames)) * 3.2));
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 26, marginTop: 30 }}>
-      {scene.bullets.slice(0, 3).map((p, i) => {
-        const s = spring({ frame: frame - Math.round(scene.durationInFrames * at[i]), fps,
-                           config: { damping: 15 } });
+    <div style={{ display: "flex", flexDirection: "column", gap: 22, marginTop: 26 }}>
+      {points.map((p, i) => {
+        const s = spring({ frame: frame - (14 + i * 16), fps, config: { damping: 15 } });
+        const active = i === beat;
+        const size = fitSize(p, 860, 40, 28, 2);
         return (
-          <div key={i} style={{ display: "flex", alignItems: "center", gap: 28, opacity: s,
+          <div key={i} style={{ display: "flex", alignItems: "center", gap: 28, opacity: s * (active ? 1 : 0.62),
                                 transform: `translateX(${(1 - s) * 60}px)` }}>
-            <div style={{ width: 84, height: 84, borderRadius: 24, background: `${AMBER}22`,
+            <div style={{ width: 84, height: 84, borderRadius: 24, background: active ? AMBER : `${AMBER}22`,
                           border: `3px solid ${AMBER}`, display: "flex", alignItems: "center",
                           justifyContent: "center", fontFamily: display, fontWeight: 700, fontSize: 44,
-                          color: AMBER, flexShrink: 0 }}>
+                          color: active ? "#1A1208" : AMBER, flexShrink: 0 }}>
               {i + 1}
             </div>
-            <div>
+            <div style={{ width: 880 }}>
               <div style={{ fontFamily: body, fontWeight: 700, fontSize: 24, letterSpacing: 4, color: TEAL }}>
                 {labels[i]}
               </div>
-              <div style={{ fontFamily: body, fontWeight: 600, fontSize: 40, color: color.text, lineHeight: 1.18 }}>
+              <div style={{ fontFamily: body, fontWeight: 600, fontSize: size, color: color.text, lineHeight: 1.16 }}>
                 {p}
               </div>
             </div>
@@ -180,7 +183,8 @@ const ScreenContent: React.FC<{ scene: Scene }> = ({ scene }) => {
           {scene.source}
         </div>
       </div>
-      <div style={{ marginTop: 22, fontFamily: display, fontSize: 54, fontWeight: 700, lineHeight: 1.08,
+      <div style={{ marginTop: 22, fontFamily: display, fontSize: fitSize(scene.headline, 1120, 54, 34, 2, 0.56),
+                    fontWeight: 700, lineHeight: 1.08,
                     color: color.text, maxWidth: 1100,
                     opacity: interpolate(frame, [0, 14], [0, 1], { extrapolateRight: "clamp" }) }}>
         {scene.headline}
@@ -300,7 +304,7 @@ const useStudioCamera = (duration: number) => {
   return `scale(${z}) translate(${WORLD.w / 2 / z - cx}px, ${WORLD.h / 2 / z - cy}px)`;
 };
 
-export const AnalysisStudio: React.FC<{ scene: Scene; name: string; seed: string }> = ({ scene, name, seed }) => {
+export const AnalysisStudio: React.FC<{ scene: Scene; seed: string }> = ({ scene, seed }) => {
   const transform = useStudioCamera(scene.durationInFrames);
   const voice = useVoice();
   const speaking = voice.speaker === "c";
@@ -315,11 +319,6 @@ export const AnalysisStudio: React.FC<{ scene: Scene; name: string; seed: string
       <Table part="back" />
       <TheoSeat part="hands" seed={seed} />
       <Table part="front" />
-      <div style={{ position: "absolute", left: TABLE.left + 120, top: TABLE.edge + 40, width: TABLE.right - TABLE.left - 240,
-                    textAlign: "center", fontFamily: display, fontWeight: 700, fontSize: 30, letterSpacing: 8,
-                    color: AMBER, opacity: 0.85 }}>
-        {name.toUpperCase()}
-      </div>
     </div>
   );
 };
@@ -327,7 +326,7 @@ export const AnalysisStudio: React.FC<{ scene: Scene; name: string; seed: string
 export const AnalystTag: React.FC<{ scene: Scene; name: string; frame: number }> = ({ name, frame, scene }) => {
   const inT = interpolate(frame, [22, 40], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp",
                                                       easing: Easing.out(Easing.cubic) });
-  const outT = interpolate(frame, [scene.durationInFrames - 26, scene.durationInFrames - 8], [1, 0],
+  const outT = interpolate(frame, [150, 172], [1, 0],
                            { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const t = Math.min(inT, outT);
   return (

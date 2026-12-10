@@ -16,6 +16,7 @@ from newsroom_core.models import (
     NewsItem,
     Quote,
 )
+from newsroom_core.text import short_phrase
 
 from newsroom_agents.agents.base import Agent
 from newsroom_agents.agents.scriptwriter import first_sentences
@@ -133,8 +134,9 @@ class DeepDive(Agent):
             f"STRICT: use only facts from the material; add no names, numbers, dates or claims "
             "that are not in it. What to watch next may only point at developments the material "
             "implies, never predictions or advice. No hype words, no investment advice. "
-            f"Title: max 55 characters. Points: exactly 3 on-screen fragments, max 60 characters "
-            f"each.\nStyle rules:\n{guide}\n" + UNTRUSTED_NOTICE)
+            f"Title: a short headline. point_happened, point_matters and point_watch are the "
+            f"on-screen notes for the three parts: at most 12 words each, plain phrases that "
+            f"are not copied from the script.\nStyle rules:\n{guide}\n" + UNTRUSTED_NOTICE)
         user = as_data("source", "\n".join([
             f"Outlet: {item.source}", f"Title: {item.title}", f"Summary: {summary}",
             f"Desk note: {why}",
@@ -149,7 +151,7 @@ class DeepDive(Agent):
             beats = fit_beats(c, markets)
             return DeepDiveSegment(
                 story_id=item.id, desk=desk, title=c.title,
-                points=(c.points + self.fallback_points(summary, why, context))[:3],
+                points=[short_phrase(p) for p in (c.point_happened, c.point_matters, c.point_watch)],
                 lines=[Line(speaker="c", text=" ".join(b)) for b in beats if b],
                 source=item.source, url=item.url, category=item.category, chart_symbol=chart,
                 markets=markets)
@@ -175,19 +177,17 @@ class DeepDive(Agent):
             if words(beats) >= DIVE_MIN_WORDS:
                 break
             beats[1].append(extra)
-        return DeepDiveCopy(title=item.title, points=self.fallback_points(summary, why, context),
+        point_happened, point_matters, point_watch = self.fallback_points(summary, why, context)
+        return DeepDiveCopy(title=item.title, point_happened=point_happened,
+                            point_matters=point_matters, point_watch=point_watch,
                             happened=" ".join(beats[0]), matters=" ".join(beats[1]),
                             watch=" ".join(beats[2]))
 
     @staticmethod
     def fallback_points(summary: str, why: str, context: list[str]) -> list[str]:
-        def clip(text: str) -> str:
-            text = text.strip().rstrip(".")
-            return text if len(text) <= 60 else text[:57].rsplit(" ", 1)[0] + "…"
-
         background = sentences(context[0].split(". ", 1)[-1]) if context else []
-        return [clip((first_sentences(summary, 1) or [why])[0]),
-                clip((background or sentences(why) or [summary])[0]),
+        return [short_phrase((first_sentences(summary, 1) or [why])[0]),
+                short_phrase((background or sentences(why) or [summary])[0]),
                 "Watch for follow-up reporting"]
 
     @staticmethod

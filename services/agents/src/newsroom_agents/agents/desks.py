@@ -15,6 +15,7 @@ from newsroom_agents.guardrails import (
     GuardrailLog,
     as_data,
     policy_violation,
+    political_hit,
     sanitize_untrusted,
 )
 
@@ -39,6 +40,9 @@ def screen(item: NewsItem, guard: GuardrailLog, role: str) -> NewsItem | None:
     """Input guardrails: content policy and prompt-injection hygiene for untrusted web text."""
     if rule := policy_violation(f"{item.title} {item.summary}"):
         guard.add("policy", rule, "block", role, item.title)
+        return None
+    if guard.exclude_politics and (word := political_hit(f"{item.title} {item.summary}")):
+        guard.add("policy", "political_story_blocked", "warn", role, f"{word}: {item.title}")
         return None
     title, t_flag = sanitize_untrusted(item.title, 200)
     summary, s_flag = sanitize_untrusted(item.summary)
@@ -69,6 +73,8 @@ class Desk(Agent):
             "opinion, guides and listicles. Never pick two stories about the same event. For each: "
             "item_id exactly as listed, title, urls copied from the listing (never invented), and "
             "why_it_matters in at most two short sentences using only facts from the listing. "
+            "Skip political stories (elections, campaigns, donations, politicians' conduct or "
+            "statements, lobbying); neutral regulatory facts that move markets are fine. "
             + UNTRUSTED_NOTICE)
         picks = await self.ask(system, f"Candidate stories:\n{listing}", DeskPicks,
                                lambda: self.fallback(pool))

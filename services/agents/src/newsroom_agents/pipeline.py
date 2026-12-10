@@ -200,14 +200,15 @@ def build_graph(nr: Newsroom):
         ex_issues = (nr.editor.check_segment(script.explainer.lines, ex_material)
                      if script.explainer else [])
         dive_issues = nr.editor.check_dive(dive.segment, dive.material) if dive else []
-        clean = review.clean and not hook_issues and not ex_issues and not dive_issues
+        clean = (review.clean and not review.political and not hook_issues and not ex_issues
+                 and not dive_issues)
         if state.get("revisions", 0) == 0:
             nr.tracer.metrics["editor_first_pass_clean"] = clean
         nr.tracer.count("editor_reviews")
         return {"script": script, "review": {
             "clean": clean, "revisable": not review.clean, "market": review.market,
             "stories": review.stories, "hook": hook_issues, "explainer": ex_issues,
-            "dive": dive_issues}}
+            "dive": dive_issues, "political": review.political}}
 
     def after_editor(state: ShowState) -> str:
         """Bounded autonomy: only rewritable copy loops back, at most MAX_REVISIONS times."""
@@ -237,12 +238,20 @@ def build_graph(nr: Newsroom):
             nr.guard.add("output", "market_fallback", "block", "editor", "; ".join(review["market"]))
             script = script.model_copy(update={"market": nr.analyst.fallback(snap)})
         stories = []
+        blocked = 0
         for i, (item, seg) in enumerate(zip(state["items"], script.stories, strict=True)):
+            if seg.story_id in review["political"] and len(script.stories) - blocked > 1:
+                nr.guard.add("output", "political_story_blocked", "warn", "editor", seg.headline)
+                blocked += 1
+                continue
             if any(x.startswith("remove") for x in review["stories"].get(seg.story_id, [])):
                 nr.guard.add("output", "story_fallback", "block", "editor", seg.headline)
                 seg = nr.writer.segment(item, nr.writer.fallback_story(item, i))
             stories.append(seg)
         update: dict[str, Any] = {"stories": stories}
+        if blocked:
+            bookends = await nr.writer.write_bookends(script.market, stories, nr.show_date)
+            update.update(intro=bookends.intro, outro=bookends.outro)
         if review["hook"]:
             nr.guard.add("output", "hook_fallback", "warn", "editor", "; ".join(review["hook"]))
             update["cold_open"] = nr.hook.fallback(stories[0], snap)
@@ -252,6 +261,8 @@ def build_graph(nr: Newsroom):
         if review["dive"]:
             nr.guard.add("output", "deep_dive_fallback", "warn", "editor", "; ".join(review["dive"]))
             dive = state["dive"]
+            if any(x.startswith("political") for x in review["dive"]):
+                nr.guard.add("output", "political_story_blocked", "warn", "editor", dive.segment.title)
             if nr.editor.check_dive(dive.fallback, dive.material):
                 update.update(deep_dive=None, handoff=[])
             else:
@@ -384,6 +395,7 @@ def traced(nr: Newsroom, name: str, fn):
 def _newsroom(settings: Settings, show_date: date, tools: ToolClient | None,
               guard: GuardrailLog, tracer: Tracer, record: bool = True) -> Newsroom:
     router = LlmRouter(settings, guard)
+    guard.exclude_politics = settings.exclude_politics
     anchors = settings.anchor_names
 
     def scoped(role: str) -> TracedTools:
@@ -401,7 +413,8 @@ def _newsroom(settings: Settings, show_date: date, tools: ToolClient | None,
         bio=agent(BioDesk), assignment=AssignmentEditor(scoped("assignment-editor"), guard),
         dive=agent(DeepDive), writer=agent(Scriptwriter),
         hook=agent(HookWriter), explainer=agent(ExplainerAgent), quiz=agent(QuizMaster),
-        editor=Editor(list(anchors.values()), settings.show_name), record=record,
+        editor=Editor(list(anchors.values()), settings.show_name, settings.exclude_politics),
+        record=record,
     )
 
 

@@ -99,6 +99,7 @@ class Settings:
         default_factory=lambda: _env("BEDROCK_REGION", "") or _env("AWS_REGION", "us-east-1")
     )
     llm_call_budget: int = field(default_factory=lambda: int(_env("LLM_CALL_BUDGET", "40")))
+    exclude_politics: bool = field(default_factory=lambda: _bool("EXCLUDE_POLITICS", True))
     human_review: bool = field(default_factory=lambda: _bool("HUMAN_REVIEW"))
 
     tts_provider: str = field(default_factory=lambda: _env("TTS_PROVIDER", "kokoro"))

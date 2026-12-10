@@ -35,6 +35,7 @@ class GuardrailEvent:
 @dataclass
 class GuardrailLog:
     events: list[GuardrailEvent] = field(default_factory=list)
+    exclude_politics: bool = True
 
     def add(self, layer: str, rule: str, severity: Severity, agent: str, detail: str) -> None:
         self.events.append(GuardrailEvent(layer, rule, severity, agent, detail[:300]))
@@ -104,6 +105,21 @@ def policy_violation(text: str) -> str | None:
         if pattern.search(text):
             return rule
     return None
+
+
+POLITICAL_RE = re.compile(
+    r"\b(senators?|congress(?:man|men|woman|women|ional)?|lawmakers?|legislators?|politicians?|"
+    r"campaigns?|campaigning|donations?|donors?|fundrais\w*|elections?|electoral|ballots?|"
+    r"midterms?|primaries|gop|democrats?|democratic|republicans?|partisan|pacs?|super pacs?|"
+    r"lobby\w*|trump|biden)\b",
+    re.IGNORECASE,
+)
+
+
+def political_hit(text: str) -> str | None:
+    """Partisan-politics vocabulary; neutral regulatory facts (SEC, FDA, Fed, tariffs) pass."""
+    m = POLITICAL_RE.search(text)
+    return m.group(0).lower() if m else None
 
 
 # ---- 5. output: PII redaction -------------------------------------------------------------------

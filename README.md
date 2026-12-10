@@ -435,6 +435,7 @@ Copy `.env.example` to `.env`. All settings are optional.
 | `OPENAI_BASE_URL` / `OPENAI_API_KEY` / `OPENAI_MODEL` / `OPENAI_FAST_MODEL` | Groq endpoint | Used when `LLM_PROVIDER=openai` |
 | `BEDROCK_MODEL` / `BEDROCK_FAST_MODEL` / `BEDROCK_REGION` | none / `BEDROCK_MODEL` / `AWS_REGION` or `us-east-1` | Used when `LLM_PROVIDER=bedrock`; see below |
 | `LLM_CALL_BUDGET` | `40` | Maximum LLM calls per episode |
+| `EXCLUDE_POLITICS` | `true` | Skip partisan-politics stories (elections, campaigns, donations, politicians, lobbying) at the desks and block them again in the editor; neutral regulatory facts stay |
 | `HUMAN_REVIEW` | `false` | Pause for approval when guardrails rewrite on-air copy (same as `--review`) |
 | `MCP_URL` | empty | Streamable-HTTP MCP endpoint for the agents; empty spawns the server over stdio |
 | `TTS_PROVIDER` | `kokoro` | Voice service: `kokoro` (Apache-2.0 voices), `say` (macOS preview only), `polly` (Amazon Polly, opt-in and paid) or `silent` |

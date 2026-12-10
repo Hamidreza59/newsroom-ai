@@ -14,7 +14,7 @@ from newsroom_core.models import (
     spoken,
 )
 
-from newsroom_agents.guardrails import GuardrailLog, redact_pii
+from newsroom_agents.guardrails import GuardrailLog, political_hit, redact_pii
 
 log = logging.getLogger("newsroom.editor")
 
@@ -42,6 +42,7 @@ DIVE_HARD_MAX_WORDS = 190
 class Review:
     market: list[str] = field(default_factory=list)
     stories: dict[str, list[str]] = field(default_factory=dict)
+    political: list[str] = field(default_factory=list)
 
     @property
     def clean(self) -> bool:
@@ -168,7 +169,9 @@ class Editor:
 
     role = "editor"
 
-    def __init__(self, anchor_names: list[str] | None = None, show_name: str = ""):
+    def __init__(self, anchor_names: list[str] | None = None, show_name: str = "",
+                 exclude_politics: bool = True):
+        self.exclude_politics = exclude_politics
         self.extra_known = " ".join([*(anchor_names or []), show_name])
 
     def review(self, script: ShowScript, snap: MarketSnapshot,
@@ -181,6 +184,9 @@ class Editor:
         for seg in script.stories:
             review.stories[seg.story_id] = check_story(
                 seg, materials.get(seg.story_id, ""), self.extra_known)
+        if self.exclude_politics:
+            review.political = [seg.story_id for seg in script.stories if political_hit(
+                f"{seg.headline} {' '.join(seg.points)} {seg.narration}")]
         for text in (spoken(script.intro), spoken(script.outro)):
             review.market += [f"bookend: {i}" for i in check_language(text)]
         log.info("review: %s", review.summary())
@@ -191,6 +197,8 @@ class Editor:
         """Checks for the cold open and explainer: language, grounding and, if given, numbers."""
         text = spoken(lines)
         issues = check_language(text) + check_text_grounding(text, material, self.extra_known)
+        if self.exclude_politics and (word := political_hit(text)):
+            issues.append(f"political content: '{word}'")
         if snap is not None:
             issues += check_numbers(text, snap)
         return issues
@@ -199,6 +207,8 @@ class Editor:
         """Language and grounding for Theo's segment; its length is bounded as well."""
         text = dive.narration
         issues = check_language(text) + check_text_grounding(text, material, self.extra_known)
+        if self.exclude_politics and (word := political_hit(f"{dive.title} {text}")):
+            issues.append(f"political content: '{word}'")
         if len(text.split()) > DIVE_HARD_MAX_WORDS:
             issues.append(f"deep dive is {len(text.split())} words; keep it under 170")
         return issues

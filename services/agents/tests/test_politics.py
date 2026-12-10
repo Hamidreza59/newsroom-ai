@@ -19,7 +19,6 @@ BLOCKED = [
     "GOP and Democrats clash over AI rules",
     "Super PAC spends millions on a campaign against AI regulation",
     "Tech lobbyists push back on the bill",
-    "campaign donations to senators",
 ]
 ALLOWED = [
     "Nvidia faces SEC, DOJ and Commerce investigations",
@@ -27,7 +26,6 @@ ALLOWED = [
     "FDA approves new gene therapy for a rare disease",
     "Export rules on advanced chips tighten, tariffs rise on imports",
     "Broadcom beats on earnings and issues strong guidance",
-    "Apple launches holiday ad campaign",
 ]
 
 
@@ -94,3 +92,8 @@ def test_editor_rejects_political_scripts_and_dives():
     dive = DeepDiveSegment(story_id="d", desk="ai", title="t", points=[], source="S", url="u",
                            category="AI", lines=[Line(speaker="c", text="The election campaign raised money.")])
     assert any("political" in i for i in Editor().check_dive(dive, "The election campaign raised money."))
+
+
+def test_bare_campaign_is_not_political_but_campaign_donations_are():
+    assert political_hit("Apple launches holiday ad campaign") is None
+    assert political_hit("campaign donations to senators")

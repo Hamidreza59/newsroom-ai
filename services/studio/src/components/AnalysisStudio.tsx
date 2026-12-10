@@ -304,8 +304,9 @@ const useStudioCamera = (duration: number) => {
   return `scale(${z}) translate(${WORLD.w / 2 / z - cx}px, ${WORLD.h / 2 / z - cy}px)`;
 };
 
-export const AnalysisStudio: React.FC<{ scene: Scene; seed: string }> = ({ scene, seed }) => {
-  const transform = useStudioCamera(scene.durationInFrames);
+export const AnalysisStudio: React.FC<{ scene: Scene; seed: string; poseOverride?: string }> = ({ scene, seed, poseOverride }) => {
+  const camera = useStudioCamera(scene.durationInFrames);
+  const transform = poseOverride ? "none" : camera;
   const voice = useVoice();
   const speaking = voice.speaker === "c";
   return (

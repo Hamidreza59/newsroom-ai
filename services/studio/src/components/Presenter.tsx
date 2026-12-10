@@ -283,13 +283,21 @@ const Forearms: React.FC<{ id: PresenterId; outfit: Outfit; lift: number; open: 
   const skin = SKIN_TONES[id];
   return (
     <g>
+      <path d="M52 496 L46 548 L104 548 L101 496 Z M348 496 L354 548 L296 548 L299 496 Z" fill={sleeve} />
+      <g stroke="#00000059" strokeWidth="6" fill="none" strokeLinecap="round">
+        <path d="M101 496 L104 548" />
+        <path d="M299 496 L296 548" />
+      </g>
+      <path d="M54 496 L51 540 M346 496 L349 540" stroke="#FFFFFF" strokeOpacity="0.12" strokeWidth="5" fill="none" />
       <g>
         <path d="M46 546 Q52 594 100 602 L150 604 L154 580 L112 574 Q102 566 104 548 Z" fill={sleeve} />
+        <circle cx="75" cy="552" r="30" fill={sleeve} />
         <path d="M142 576 L156 576 L158 604 L144 604 Z" fill={cuff} />
         <Hand x={174} y={592} flip={false} skin={skin} open={0} />
       </g>
-      <g transform={`rotate(${-lift} 320 556)`}>
+      <g transform={`rotate(${-lift} 325 552)`}>
         <path d="M354 546 Q348 594 300 602 L250 604 L246 580 L288 574 Q298 566 296 548 Z" fill={sleeve} />
+        <circle cx="325" cy="552" r="30" fill={sleeve} />
         <path d="M258 576 L244 576 L242 604 L256 604 Z" fill={cuff} />
         <Hand x={226} y={592} flip skin={skin} open={open} />
       </g>

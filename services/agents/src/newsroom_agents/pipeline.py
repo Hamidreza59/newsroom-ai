@@ -38,6 +38,7 @@ from newsroom_core.models import (
     Quiz,
     ShowPackage,
     ShowScript,
+    story_to_drop,
 )
 
 from newsroom_agents.agents.assignment import AssignmentEditor
@@ -260,6 +261,10 @@ def build_graph(nr: Newsroom):
 
     async def package(state: ShowState) -> ShowState:
         script, snap = state["script"], state["snapshot"]
+        scores = {i.id: i.score for i in state["items"]}
+        script = script.model_copy(update={"stories": [
+            x.model_copy(update={"desk": state.get("desks", {}).get(x.story_id),
+                                 "score": scores.get(x.story_id, 0.0)}) for x in script.stories]})
         seconds = estimate_seconds(script)
         while seconds > nr.settings.max_seconds:
             try:
@@ -274,9 +279,12 @@ def build_graph(nr: Newsroom):
         return {"package": pkg, "script": script}
 
     async def drop_story(script: ShowScript, seconds: float) -> ShowScript:
-        dropped = script.stories[-1]
-        log.info("%.1fs estimated; dropping story '%s'", seconds, dropped.headline)
-        script = script.model_copy(update={"stories": script.stories[:-1]})
+        at = story_to_drop(script.stories)
+        dropped = script.stories[at]
+        log.info("%.1fs estimated; dropping story '%s' (%s desk)", seconds, dropped.headline,
+                 dropped.desk)
+        script = script.model_copy(update={"stories": [
+            x for i, x in enumerate(script.stories) if i != at]})
         bookends = await nr.writer.write_bookends(script.market, script.stories, nr.show_date)
         return script.model_copy(update={"intro": bookends.intro, "outro": bookends.outro})
 

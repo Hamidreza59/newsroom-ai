@@ -18,7 +18,16 @@ from newsroom_agents.llm import LlmRouter, LlmUnavailable, MockProvider
 from newsroom_agents.observability import Tracer
 from newsroom_agents.pipeline import _newsroom, build_graph, produce_episode
 from newsroom_core.config import DEEP_DIVE_DISCLAIMER, Settings
-from newsroom_core.models import DeepDiveCopy, DeskPicks, DeskStory, MarketBrief, NewsItem
+from newsroom_core.models import (
+    DeepDiveCopy,
+    DeskPicks,
+    DeskStory,
+    Line,
+    MarketBrief,
+    NewsItem,
+    NewsSegment,
+    story_to_drop,
+)
 from newsroom_mcp.data.market import sample_snapshot
 from newsroom_mcp.data.news import get_desk_news
 
@@ -286,3 +295,35 @@ async def test_on_screen_points_are_short_separate_fields_without_ellipses():
     seg = (await DeepDive(llm, FakeTools(), "Show", {"a": "Maya", "b": "Leo", "c": "Theo"}).run(
         [rs[0]], [], SNAP, "2026-12-09")).segment
     assert all(len(p.split()) <= 12 for p in seg.points)
+
+
+def seg(sid, desk, score):
+    return NewsSegment(story_id=sid, headline=sid, points=[], lines=[Line(speaker="a", text="x")],
+                       source="S", url="https://u", category="AI", desk=desk, score=score)
+
+
+def test_time_trim_keeps_every_desk_on_air():
+    stories = [seg("a1", "ai", 2.4), seg("f1", "finance", 2.0), seg("a2", "ai", 1.1),
+               seg("f2", "finance", 1.5), seg("b1", "bio", 0.3)]
+    kept = list(stories)
+    while len(kept) > 3:
+        kept.pop(story_to_drop(kept))
+    assert {s.desk for s in kept} == {"ai", "finance", "bio"}
+    assert [s.story_id for s in kept] == ["a1", "f1", "b1"]
+    assert stories[story_to_drop(stories)].story_id == "a2"
+
+
+def test_time_trim_without_desk_info_drops_the_last():
+    stories = [seg("x", None, 0), seg("y", None, 0), seg("z", None, 0)]
+    assert story_to_drop(stories) == 2
+
+
+async def test_deep_dive_prefers_candidates_outside_the_rundown():
+    rs = await reports()
+    all_ids = {s.item_id for r in rs for s in r.stories}
+    rundown_ids = set(list(all_ids)[:-1])
+    outside = next(iter(all_ids - rundown_ids))
+    choice = DeepDive.choose(rs, rundown_ids)
+    assert choice[0].id == outside
+    best_on_air = DeepDive.choose(rs, all_ids)[0]
+    assert best_on_air.id in all_ids

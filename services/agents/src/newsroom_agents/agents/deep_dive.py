@@ -86,7 +86,7 @@ class DeepDive(Agent):
     @staticmethod
     def choose(reports: list[DeskReport], main_ids: set[str],
                ) -> tuple[NewsItem, DeskName, str] | None:
-        """Most important desk story, preferring one the main rundown skipped."""
+        """Strongest desk story outside the rundown; if every candidate is on air, the strongest of those."""
         best: tuple[float, NewsItem, DeskName, str] | None = None
         for report in reports:
             by_id = {i.id: i for i in report.pool}
@@ -95,7 +95,7 @@ class DeepDive(Agent):
                 if not item:
                     continue
                 score = (item.score + 0.15 * (item.coverage - 1) + (0.2 if rank == 0 else 0.0)
-                         + (0.6 if item.id not in main_ids else 0.0))
+                         + (100.0 if item.id not in main_ids else 0.0))
                 if best is None or score > best[0]:
                     best = (score, item, report.desk, story.why_it_matters)
         return best[1:] if best else None

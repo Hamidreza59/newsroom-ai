@@ -170,10 +170,24 @@ class NewsSegment(BaseModel):
     url: str
     category: Category
     follow_up: bool = False
+    desk: DeskName | None = None
+    score: float = 0.0
 
     @property
     def narration(self) -> str:
         return spoken(self.lines)
+
+
+def story_to_drop(stories: list[NewsSegment]) -> int:
+    """Index to cut for time: the lowest-ranked story of the most-represented desk."""
+    counts: dict[str, int] = {}
+    for s in stories:
+        if s.desk:
+            counts[s.desk] = counts.get(s.desk, 0) + 1
+    top = max(counts.values(), default=0)
+    pool = [i for i, s in enumerate(stories) if top > 1 and s.desk and counts[s.desk] == top] \
+        or list(range(len(stories)))
+    return min(pool, key=lambda i: (stories[i].score, -i))
 
 
 class HookCopy(BaseModel):

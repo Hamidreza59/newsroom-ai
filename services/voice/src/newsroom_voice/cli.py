@@ -7,7 +7,7 @@ from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from newsroom_core.config import Settings
-from newsroom_core.models import ShowPackage, ShowScript
+from newsroom_core.models import ShowPackage, ShowScript, story_to_drop
 
 from newsroom_voice.producer import Producer, TooLong
 from newsroom_voice.tts import download_kokoro, make_tts
@@ -19,16 +19,22 @@ def _today() -> date:
     return datetime.now(ZoneInfo("America/New_York")).date()
 
 
+def drop_story(script: ShowScript) -> ShowScript:
+    at = story_to_drop(script.stories)
+    return script.model_copy(update={"stories": [
+        s for i, s in enumerate(script.stories) if i != at]})
+
+
 def shorten(script: ShowScript) -> ShowScript:
     """Deterministic time budget, same priority as the agents."""
     if len(script.stories) > 3:
-        return script.model_copy(update={"stories": script.stories[:-1]})
+        return drop_story(script)
     if script.explainer:
         return script.model_copy(update={"explainer": None})
     if script.deep_dive:
         return script.model_copy(update={"deep_dive": None, "handoff": []})
     if len(script.stories) > 2:
-        return script.model_copy(update={"stories": script.stories[:-1]})
+        return drop_story(script)
     if script.quiz and script.quiz.reveal_lines:
         return script.model_copy(update={"quiz": script.quiz.model_copy(
             update={"reveal_lines": [], "reveal": "", "reveal_question": "",

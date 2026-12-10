@@ -25,7 +25,7 @@ SAMPLE_RATE = 24000
 
 POLLY_ENGINES = ("generative", "neural", "long-form")
 POLLY_PRICE_PER_MILLION = {"generative": 30.0, "neural": 16.0, "long-form": 100.0}
-POLLY_DEFAULT_VOICES = {"a": "Ruth", "b": "Matthew"}
+POLLY_DEFAULT_VOICES = {"a": "Ruth", "b": "Matthew", "c": "Stephen"}
 POLLY_MAX_CHARS = 3000
 POLLY_RETRY_CODES = {
     "ThrottlingException", "TooManyRequestsException", "ServiceFailureException",
@@ -182,7 +182,7 @@ class SayTts:
 
     sample_rate = SAMPLE_RATE
     name = "macos-say"
-    voices: ClassVar[dict[str, str]] = {"a": "Samantha", "b": "Daniel"}
+    voices: ClassVar[dict[str, str]] = {"a": "Samantha", "b": "Daniel", "c": "Fred"}
 
     def synth(self, text: str, speaker: str) -> np.ndarray:
         with tempfile.TemporaryDirectory() as tmp:
@@ -212,14 +212,16 @@ def make_tts(settings: Settings) -> TtsEngine:
         case "kokoro":
             return KokoroTts(
                 settings.models_dir,
-                {"a": settings.anchor_a_voice, "b": settings.anchor_b_voice},
+                {"a": settings.anchor_a_voice, "b": settings.anchor_b_voice,
+                 "c": settings.anchor_c_voice},
                 settings.kokoro_speed,
             )
         case "polly":
             fallback = POLLY_DEFAULT_VOICES
             voices = {
                 key: voice if not _KOKORO_VOICE_RE.match(voice) else fallback[key]
-                for key, voice in (("a", settings.anchor_a_voice), ("b", settings.anchor_b_voice))
+                for key, voice in (("a", settings.anchor_a_voice), ("b", settings.anchor_b_voice),
+                                   ("c", settings.anchor_c_voice))
             }
             return PollyTts(voices, settings.polly_engine, settings.polly_region)
         case "say":

@@ -128,11 +128,18 @@ class EpisodeSource(_Camel):
     url: str
 
 
+class PreviousQuiz(_Camel):
+    question: str
+    answer: str
+    explanation: str = ""
+
+
 class EpisodeQuiz(_Camel):
     question: str
     options: list[str]
     reveal: str = ""
     answer: str | None = None
+    previous: PreviousQuiz | None = None
 
 
 class EpisodeDetail(EpisodeSummary):

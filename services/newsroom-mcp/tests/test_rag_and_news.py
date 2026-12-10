@@ -52,15 +52,16 @@ def test_categorize_and_source_names():
     assert source_from_domain("z.ai") == "z.ai"
 
 
-def test_scout_balances_rundown_with_biotech():
-    from newsroom_agents.agents.news_scout import NewsScout
-    from newsroom_agents.llm import MockProvider
+def test_desk_news_is_filtered_per_beat():
+    from newsroom_mcp.data.news import get_desk_news
 
-    items = sample_news()
-    scout = NewsScout(MockProvider(), None, "Show")
-    tech_only = [i for i in items if i.category != "Biotech"][:4]
-    mixed = scout.ensure_mix(tech_only, items)
-    assert any(i.category == "Biotech" for i in mixed) and len(mixed) == 4
+    finance, ai, bio = (get_desk_news(True, d) for d in ("finance", "ai", "bio"))
+    assert finance and all("markets" in i.tags and i.category == "Markets" for i in finance)
+    assert ai and all({"ai", "tech"} & set(i.tags) and "biotech" not in i.tags for i in ai)
+    assert len(bio) >= 2 and all(i.category == "Biotech" for i in bio)
+    assert [i.score for i in ai] == sorted((i.score for i in ai), reverse=True)
+    with pytest.raises(ValueError):
+        get_desk_news(True, "sports")
 
 
 def test_compute_tags_multi_label():

@@ -35,6 +35,7 @@ class GuardrailEvent:
 @dataclass
 class GuardrailLog:
     events: list[GuardrailEvent] = field(default_factory=list)
+    exclude_politics: bool = True
 
     def add(self, layer: str, rule: str, severity: Severity, agent: str, detail: str) -> None:
         self.events.append(GuardrailEvent(layer, rule, severity, agent, detail[:300]))
@@ -106,6 +107,21 @@ def policy_violation(text: str) -> str | None:
     return None
 
 
+POLITICAL_RE = re.compile(
+    r"\b(senators?|congress(?:man|men|woman|women|ional)?|lawmakers?|legislators?|politicians?|"
+    r"(?:election|political|presidential) campaigns?|campaign (?:trail|finance|donations?|contributions?)|re-election|donations?|donors?|fundrais\w*|elections?|electoral|ballots?|"
+    r"midterms?|primaries|gop|democrats?|democratic|republicans?|partisan|pacs?|super pacs?|"
+    r"lobby\w*|trump|biden)\b",
+    re.IGNORECASE,
+)
+
+
+def political_hit(text: str) -> str | None:
+    """Partisan-politics vocabulary; neutral regulatory facts (SEC, FDA, Fed, tariffs) pass."""
+    m = POLITICAL_RE.search(text)
+    return m.group(0).lower() if m else None
+
+
 # ---- 5. output: PII redaction -------------------------------------------------------------------
 
 EMAIL_RE = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b")
@@ -129,7 +145,12 @@ def redact_pii(text: str) -> tuple[str, int]:
 # ---- 3. tools: least privilege -------------------------------------------------------------------
 
 TOOL_POLICY: dict[str, set[str]] = {
-    "news-scout": {"get_ai_tech_news", "search_news_archive", "get_article_details"},
+    "finance-desk": {"get_desk_news"},
+    "ai-desk": {"get_desk_news"},
+    "bio-desk": {"get_desk_news"},
+    "assignment-editor": {"search_news_archive", "get_article_details"},
+    "deep-dive": {"search_explainers", "search_news_archive", "get_article_details",
+                  "search_style_guide"},
     "market-analyst": {"search_style_guide"},
     "scriptwriter": {"search_style_guide"},
     "hook-writer": {"search_style_guide"},

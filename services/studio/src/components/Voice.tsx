@@ -7,15 +7,18 @@ export type Delivery = { emphasis: number; question: number; exclaim: number };
 
 export const NO_DELIVERY: Delivery = { emphasis: 0, question: 0, exclaim: 0 };
 
+type Id = "a" | "b" | "c";
+
 type VoiceState = {
   a: number;
   b: number;
-  speaker: "a" | "b" | null;
-  delivery: Record<"a" | "b", Delivery>;
+  c: number;
+  speaker: Id | null;
+  delivery: Record<Id, Delivery>;
 };
 
 const VoiceContext = createContext<VoiceState>({
-  a: 0, b: 0, speaker: null, delivery: { a: NO_DELIVERY, b: NO_DELIVERY },
+  a: 0, b: 0, c: 0, speaker: null, delivery: { a: NO_DELIVERY, b: NO_DELIVERY, c: NO_DELIVERY },
 });
 
 export const useVoice = () => useContext(VoiceContext);
@@ -62,15 +65,16 @@ export const Voice: React.FC<{
   const active = captions.find((c) => frame >= c.startFrame && frame < c.endFrame);
   const recent = [...captions].reverse().find((c) => frame >= c.startFrame);
   const lingering = recent && frame < recent.endFrame + 18 ? recent : undefined;
-  const level = (id: "a" | "b") =>
+  const level = (id: Id) =>
     mouths[id]?.length ? (mouths[id][frame] ?? 0) : active?.speaker === id ? synthetic(frame) : 0;
   const current = active ?? lingering;
-  const delivery = (id: "a" | "b") => (current?.speaker === id ? deliveryFor(current, frame) : NO_DELIVERY);
+  const delivery = (id: Id) => (current?.speaker === id ? deliveryFor(current, frame) : NO_DELIVERY);
   const state: VoiceState = {
     a: level("a"),
     b: level("b"),
+    c: level("c"),
     speaker: (active ?? recent)?.speaker ?? null,
-    delivery: { a: delivery("a"), b: delivery("b") },
+    delivery: { a: delivery("a"), b: delivery("b"), c: delivery("c") },
   };
   return (
     <VoiceContext.Provider value={state}>

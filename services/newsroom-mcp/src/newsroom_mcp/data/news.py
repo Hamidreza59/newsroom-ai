@@ -291,6 +291,10 @@ SAMPLE_NEWS = [
     ("Biotech", "AI-designed protein enters early clinical trial",
      ("Researchers say the protein, designed with a generative model, will be tested for safety in "
      "a small first-in-human study."), "Sample Bio Journal", 1.7),
+    ("Biotech", "Drugmaker reports positive mid-stage trial results for an obesity therapy",
+     ("The company said patients on the therapy lost more weight than those on placebo in the "
+      "mid-stage study, and it plans to discuss a late-stage trial with the FDA."),
+     "Sample Bio Journal", 1.4),
     ("AI", "Search giant adds agent mode to its browser",
      ("The feature can fill forms and compare products across sites, with confirmation prompts "
      "before purchases."), "Sample Wire", 1.2),
@@ -392,3 +396,32 @@ def get_site_news(offline: bool, hours: int = 168) -> list[NewsItem]:
         log.error("no live site news found; using sample news")
         return sample_site_news()
     return items
+
+
+DESKS = ("finance", "ai", "bio")
+
+
+def in_desk(item: NewsItem, desk: str) -> bool:
+    if desk == "finance":
+        return "markets" in item.tags
+    if desk == "bio":
+        return item.category == "Biotech" or "biotech" in item.tags
+    return "biotech" not in item.tags and bool({"ai", "tech"} & set(item.tags))
+
+
+def get_desk_news(offline: bool, desk: str, hours: int = 36) -> list[NewsItem]:
+    """Stories for one beat (finance, ai or bio), ranked by importance."""
+    if desk not in DESKS:
+        raise ValueError(f"unknown desk {desk!r}; use one of {', '.join(DESKS)}")
+    if offline:
+        cutoff = datetime.now(UTC) - timedelta(hours=hours)
+        items = [i for i in sample_site_news() if datetime.fromisoformat(i.published) >= cutoff]
+    else:
+        items = fetch_live_news(hours)
+        if not items:
+            log.error("no live news found; using sample news")
+            items = sample_site_news()
+    beat = [i for i in items if in_desk(i, desk)]
+    if desk == "finance":
+        beat = [i.model_copy(update={"category": "Markets"}) for i in beat]
+    return sorted(beat, key=lambda i: -i.score)

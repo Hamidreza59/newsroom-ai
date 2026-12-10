@@ -5,7 +5,8 @@
         "id": {
           "enum": [
             "a",
-            "b"
+            "b",
+            "c"
           ],
           "type": "string"
         },
@@ -28,7 +29,8 @@
         "speaker": {
           "enum": [
             "a",
-            "b"
+            "b",
+            "c"
           ],
           "type": "string"
         },
@@ -159,9 +161,21 @@
               "enum": [
                 "AI",
                 "Tech",
-                "Biotech"
+                "Biotech",
+                "Markets"
               ],
               "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "chart": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EpQuote"
             },
             {
               "type": "null"
@@ -197,6 +211,14 @@
           "default": "",
           "type": "string"
         },
+        "revealNote": {
+          "default": "",
+          "type": "string"
+        },
+        "revealQuestion": {
+          "default": "",
+          "type": "string"
+        },
         "source": {
           "default": "",
           "type": "string"
@@ -210,11 +232,14 @@
         },
         "type": {
           "enum": [
+            "open",
             "coldopen",
             "intro",
             "market",
             "explainer",
             "news",
+            "handoff",
+            "deep_dive",
             "quiz",
             "outro"
           ],
@@ -236,7 +261,10 @@
         "alert",
         "alertFrames",
         "options",
-        "reveal"
+        "reveal",
+        "revealQuestion",
+        "revealNote",
+        "chart"
       ],
       "title": "Scene",
       "type": "object"

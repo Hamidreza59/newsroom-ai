@@ -154,6 +154,17 @@
           },
           "type": "array"
         },
+        "previous": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PreviousQuiz"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "question": {
           "type": "string"
         },
@@ -166,7 +177,8 @@
         "question",
         "options",
         "reveal",
-        "answer"
+        "answer",
+        "previous"
       ],
       "title": "EpisodeQuiz",
       "type": "object"
@@ -615,6 +627,27 @@
         "keywords"
       ],
       "title": "NewsFeed",
+      "type": "object"
+    },
+    "PreviousQuiz": {
+      "properties": {
+        "answer": {
+          "type": "string"
+        },
+        "explanation": {
+          "default": "",
+          "type": "string"
+        },
+        "question": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "question",
+        "answer",
+        "explanation"
+      ],
+      "title": "PreviousQuiz",
       "type": "object"
     },
     "PriceHistory": {

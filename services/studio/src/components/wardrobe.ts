@@ -13,6 +13,9 @@ const LEO_SUITS = ["#1E2B5C", "#3A3F4B", "#5F6672", "#5B4636", "#1C1F2A", "#2E5A
 const LEO_SHIRTS = ["#F4F6FF", "#CFE0F5", "#F3D6DD", "#E9E4D8"];
 const TIES = ["#FF5C70", "#E0A73A", "#1CA3A8", "#7C5CC4", "#1A2550", "#B33A3A"];
 
+const THEO_CARDIGANS = ["#3B4A3F", "#5A3E36", "#2F3B52", "#4A4036", "#33403F"];
+const THEO_SHIRTS = ["#E8DCC8", "#C9D6E3", "#EBD9C4", "#D5DCCB"];
+
 const hash = (s: string) => {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
@@ -32,8 +35,12 @@ const rng = (seed: string) => {
 const pick = <T,>(r: () => number, items: T[]) => items[Math.floor(r() * items.length)];
 
 /** Deterministic per-episode outfit: same date → same clothes in video and thumbnail. */
-export const outfitFor = (id: "a" | "b", seed: string): Outfit => {
+export const outfitFor = (id: "a" | "b" | "c", seed: string): Outfit => {
   const r = rng(`${seed}:${id}`);
+  if (id === "c") {
+    return { style: "open-collar", jacket: pick(r, THEO_CARDIGANS), top: pick(r, THEO_SHIRTS),
+             accent: "#E9B949", pattern: false };
+  }
   if (id === "a") {
     const style = pick(r, ["blazer", "blazer", "blouse", "turtleneck"] as const);
     const jacket = pick(r, MAYA_JACKETS);

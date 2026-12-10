@@ -4,9 +4,17 @@ import logging
 import re
 from dataclasses import dataclass, field
 
-from newsroom_core.models import Line, MarketSnapshot, NewsSegment, ShowScript, spoken
+from newsroom_core.config import DEEP_DIVE_DISCLAIMER
+from newsroom_core.models import (
+    DeepDiveSegment,
+    Line,
+    MarketSnapshot,
+    NewsSegment,
+    ShowScript,
+    spoken,
+)
 
-from newsroom_agents.guardrails import GuardrailLog, redact_pii
+from newsroom_agents.guardrails import GuardrailLog, political_hit, redact_pii
 
 log = logging.getLogger("newsroom.editor")
 
@@ -25,14 +33,16 @@ MEDICAL_RE = re.compile(
 )
 HYPE_RE = re.compile(r"\b(game[- ]changer|revolutionary|insane|mind[- ]blowing)\b", re.IGNORECASE)
 
-HEADLINE_MAX, POINT_MAX, BULLET_MAX = 60, 75, 64
+HEADLINE_MAX, POINT_MAX, BULLET_MAX = 100, 110, 100
 STORY_MAX_WORDS = 85
+DIVE_HARD_MAX_WORDS = 190
 
 
 @dataclass
 class Review:
     market: list[str] = field(default_factory=list)
     stories: dict[str, list[str]] = field(default_factory=dict)
+    political: list[str] = field(default_factory=list)
 
     @property
     def clean(self) -> bool:
@@ -147,11 +157,11 @@ def check_story(seg: NewsSegment, material: str = "", extra_known: str = "") -> 
 
 
 def _clip(text: str, limit: int) -> str:
+    """Safety cap at a word boundary; the studio fits text to the screen, so no ellipsis."""
     text = text.strip().rstrip(".")
     if len(text) <= limit:
         return text
-    cut = text[: limit - 1].rsplit(" ", 1)[0]
-    return cut.rstrip(",;:-") + "…"
+    return text[:limit].rsplit(" ", 1)[0].rstrip(",;:-")
 
 
 class Editor:
@@ -159,7 +169,9 @@ class Editor:
 
     role = "editor"
 
-    def __init__(self, anchor_names: list[str] | None = None, show_name: str = ""):
+    def __init__(self, anchor_names: list[str] | None = None, show_name: str = "",
+                 exclude_politics: bool = True):
+        self.exclude_politics = exclude_politics
         self.extra_known = " ".join([*(anchor_names or []), show_name])
 
     def review(self, script: ShowScript, snap: MarketSnapshot,
@@ -172,6 +184,9 @@ class Editor:
         for seg in script.stories:
             review.stories[seg.story_id] = check_story(
                 seg, materials.get(seg.story_id, ""), self.extra_known)
+        if self.exclude_politics:
+            review.political = [seg.story_id for seg in script.stories if political_hit(
+                f"{seg.headline} {' '.join(seg.points)} {seg.narration}")]
         for text in (spoken(script.intro), spoken(script.outro)):
             review.market += [f"bookend: {i}" for i in check_language(text)]
         log.info("review: %s", review.summary())
@@ -182,8 +197,20 @@ class Editor:
         """Checks for the cold open and explainer: language, grounding and, if given, numbers."""
         text = spoken(lines)
         issues = check_language(text) + check_text_grounding(text, material, self.extra_known)
+        if self.exclude_politics and (word := political_hit(text)):
+            issues.append(f"political content: '{word}'")
         if snap is not None:
             issues += check_numbers(text, snap)
+        return issues
+
+    def check_dive(self, dive: DeepDiveSegment, material: str) -> list[str]:
+        """Language and grounding for Theo's segment; its length is bounded as well."""
+        text = dive.narration
+        issues = check_language(text) + check_text_grounding(text, material, self.extra_known)
+        if self.exclude_politics and (word := political_hit(f"{dive.title} {text}")):
+            issues.append(f"political content: '{word}'")
+        if len(text.split()) > DIVE_HARD_MAX_WORDS:
+            issues.append(f"deep dive is {len(text.split())} words; keep it under 170")
         return issues
 
     def redact(self, script: ShowScript, guard: GuardrailLog) -> ShowScript:
@@ -198,12 +225,15 @@ class Editor:
             return out
 
         update: dict = {"intro": clean(script.intro), "outro": clean(script.outro),
-                        "cold_open": clean(script.cold_open),
+                        "cold_open": clean(script.cold_open), "handoff": clean(script.handoff),
                         "market": script.market.model_copy(update={"lines": clean(script.market.lines)}),
                         "stories": [s.model_copy(update={"lines": clean(s.lines)}) for s in script.stories]}
         if script.explainer:
             update["explainer"] = script.explainer.model_copy(
                 update={"lines": clean(script.explainer.lines)})
+        if script.deep_dive:
+            update["deep_dive"] = script.deep_dive.model_copy(
+                update={"lines": clean(script.deep_dive.lines)})
         return script.model_copy(update=update)
 
     def enforce(self, script: ShowScript) -> ShowScript:
@@ -229,4 +259,17 @@ class Editor:
                             "lines": lines}
                 )
             )
-        return script.model_copy(update={"market": market, "stories": stories})
+        update: dict = {"market": market, "stories": stories}
+        if script.deep_dive:
+            update["deep_dive"] = self._enforce_dive(script.deep_dive)
+        return script.model_copy(update=update)
+
+    @staticmethod
+    def _enforce_dive(dive: DeepDiveSegment) -> DeepDiveSegment:
+        lines = list(dive.lines)
+        if dive.markets and lines and not lines[-1].text.rstrip().endswith(DEEP_DIVE_DISCLAIMER):
+            lines[-1] = Line(speaker=lines[-1].speaker,
+                             text=f"{lines[-1].text.rstrip()} {DEEP_DIVE_DISCLAIMER}")
+        return dive.model_copy(update={
+            "title": _clip(dive.title, HEADLINE_MAX),
+            "points": [_clip(p, BULLET_MAX) for p in dive.points if p.strip()][:3], "lines": lines})

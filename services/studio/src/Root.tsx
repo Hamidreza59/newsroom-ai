@@ -2,6 +2,7 @@ import React from "react";
 import { Composition, type CalculateMetadataFunction } from "remotion";
 import { DailyShow } from "./DailyShow";
 import sample from "./sample-episode.json";
+import { RigPreview } from "./RigPreview";
 import { ShortVideo } from "./ShortVideo";
 import { Thumbnail } from "./Thumbnail";
 import type { Episode } from "./types";
@@ -36,6 +37,15 @@ export const RemotionRoot: React.FC = () => (
       height={1920}
       defaultProps={sampleEpisode}
       calculateMetadata={({ props }) => ({ durationInFrames: Math.max(1, props.short?.durationInFrames ?? 1) })}
+    />
+    <Composition
+      id="RigPreview"
+      component={RigPreview}
+      durationInFrames={600}
+      fps={30}
+      width={1280}
+      height={720}
+      defaultProps={{ who: "a" as const, text: "Record surge today! Prices jumped sharply.", speaking: true }}
     />
     <Composition
       id="Thumbnail"

@@ -19,6 +19,7 @@ from newsroom_core.models import ArchiveHit, CoveredStory, MarketSnapshot, NewsI
 
 from newsroom_mcp.data.market import get_history, get_snapshot
 from newsroom_mcp.data.news import fetch_article_details, get_news
+from newsroom_mcp.data.news import get_desk_news as get_desk_news_items
 from newsroom_mcp.data.news import get_site_news as get_site_news_items
 from newsroom_mcp.rag.embedder import make_embedder
 from newsroom_mcp.rag.store import SegmentLog, VectorStore, chunk_markdown
@@ -89,6 +90,12 @@ def get_market_snapshot() -> MarketSnapshot:
 def get_ai_tech_news(hours: int = 30, limit: int = 20) -> list[NewsItem]:
     """AI and technology stories from the last `hours`, de-duplicated and ranked by importance."""
     return get_news(settings().offline, hours)[:limit]
+
+
+@server.tool()
+def get_desk_news(desk: str, hours: int = 36, limit: int = 15) -> list[NewsItem]:
+    """Stories for one beat from the last `hours`: desk is finance, ai or bio. Best first."""
+    return get_desk_news_items(settings().offline, desk, hours)[:limit]
 
 
 @server.tool()

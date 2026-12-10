@@ -41,11 +41,12 @@ export const buildShots = (episode: Episode): Shot[] => {
     if (last && !force && start - last.start < MIN_SHOT) return;
     shots.push({ start: Math.max(0, start), name, opening });
   };
-  const single = (s: "a" | "b"): ShotName => (s === "a" ? "singleA" : "singleB");
+  const single = (s: "a" | "b" | "c"): ShotName => (s === "b" ? "singleB" : "singleA");
 
   for (const scene of episode.scenes) {
     const end = scene.startFrame + scene.durationInFrames;
     const caps = episode.captions.filter((c) => c.startFrame >= scene.startFrame && c.startFrame < end);
+    if (scene.type === "open") continue;
     if (scene.type === "coldopen") {
       push(scene.startFrame, "tv", true);
       continue;
@@ -55,6 +56,13 @@ export const buildShots = (episode: Episode): Shot[] => {
       caps.forEach((c, i) => i > 0 && push(c.startFrame, i === caps.length - 1 ? "desk" : single(c.speaker)));
       continue;
     }
+    if (scene.type === "deep_dive") continue;
+    if (scene.type === "handoff") {
+      push(scene.startFrame, "desk", true);
+      caps.forEach((c) => push(c.startFrame, single(c.speaker)));
+      push(end - 70, "tv", true);
+      continue;
+    }
     if (scene.type === "outro") {
       push(scene.startFrame, "desk", true);
       caps.forEach((c, i) => i > 0 && i < caps.length - 1 && push(c.startFrame, single(c.speaker)));
@@ -62,9 +70,9 @@ export const buildShots = (episode: Episode): Shot[] => {
       continue;
     }
     if (scene.alertFrames > 0) push(scene.startFrame, "tv", true);
-    const count = { a: 0, b: 0 };
+    const count = { a: 0, b: 0, c: 0 };
     caps.forEach((c) => count[c.speaker]++);
-    const lead = count.b > count.a ? "b" : "a";
+    const lead: "a" | "b" = count.b > count.a ? "b" : "a";
     const cycle: ShotName[] = ["tvSide", "tv", "tv", single(lead)];
     let leadLines = 0;
     caps.forEach((c) => {

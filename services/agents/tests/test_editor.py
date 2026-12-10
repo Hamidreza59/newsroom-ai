@@ -60,10 +60,10 @@ def test_anchor_names_are_not_flagged_as_invented():
 def test_enforce_clips_on_screen_text():
     script = ShowScript(
         intro=say("Hi."), outro=say("Bye."),
-        market=MarketBrief(headline="x" * 80, lines=say("n"), bullets=["y" * 100, "b", "c"]),
+        market=MarketBrief(headline="x" * 80, lines=say("n"), bullets=["y " * 100, "b", "c"]),
         stories=[seg("The Verge reports it.").model_copy(update={"headline": "word " * 20})],
     )
     out = Editor().enforce(script)
     assert len(out.market.headline) <= 50
-    assert len(out.market.bullets[0]) <= 64
-    assert len(out.stories[0].headline) <= 60
+    assert len(out.market.bullets[0]) <= 100 and "…" not in out.market.bullets[0]
+    assert len(out.stories[0].headline) <= 100 and "…" not in out.stories[0].headline

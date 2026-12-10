@@ -3,7 +3,7 @@ import { interpolate, useCurrentFrame } from "remotion";
 import { type Delivery, NO_DELIVERY } from "./Voice";
 import { lighten, type Outfit, outfitFor } from "./wardrobe";
 
-export type PresenterId = "a" | "b";
+export type PresenterId = "a" | "b" | "c";
 
 type Look = {
   skin: string;
@@ -27,6 +27,11 @@ const LOOKS: Record<PresenterId, Look> = {
     skin: "#F0C4A1", skinShade: "#D9A27E", hair: "#5A3722", hairLight: "#7A5034",
     lips: "#B0605A", iris: "#2F4A6B",
     faceRx: 84, faceRy: 98, blinkOffset: 53,
+  },
+  c: {
+    skin: "#8D5A3C", skinShade: "#744630", hair: "#1B1B1F", hairLight: "#3C3C46",
+    lips: "#6E3434", iris: "#2B1B10",
+    faceRx: 82, faceRy: 97, blinkOffset: 29,
   },
 };
 
@@ -96,6 +101,48 @@ const LeoHair: React.FC<{ c: Look }> = ({ c }) => (
     <path d="M284 172 L286 214 L276 214 L274 168 Z" fill={c.hair} />
   </g>
 );
+
+const TheoHair: React.FC<{ c: Look }> = ({ c }) => (
+  <g>
+    <path d="M118 172 Q108 96 200 86 Q292 92 284 170 Q276 130 248 118 Q200 100 154 118 Q126 134 118 172 Z"
+          fill={c.hair} />
+    <path d="M160 104 Q200 88 244 104" stroke={c.hairLight} strokeWidth="6" fill="none" strokeLinecap="round"
+          opacity="0.8" />
+    <g stroke={c.hairLight} strokeWidth="2.5" fill="none" strokeLinecap="round" opacity="0.5">
+      <path d="M150 120 Q190 98 236 108" />
+      <path d="M254 120 Q272 134 280 160" />
+    </g>
+    <path d="M118 172 L116 204 L126 204 L128 168 Z" fill="#9AA0A8" />
+    <path d="M282 168 L284 204 L274 204 L272 164 Z" fill="#9AA0A8" />
+  </g>
+);
+
+const TheoBeard: React.FC<{ c: Look; mx: number }> = ({ c, mx }) => (
+  <g>
+    <path d="M122 206 Q120 266 154 292 Q200 322 246 292 Q280 266 278 206 Q268 236 246 240
+             Q222 232 200 238 Q178 232 154 240 Q132 236 122 206 Z" fill="#2A2A30" opacity="0.92" />
+    <path d="M150 262 Q200 300 250 262" stroke="#9AA0A8" strokeWidth="3" fill="none" opacity="0.35"
+          strokeLinecap="round" />
+    <ellipse cx={mx} cy="254" rx="30" ry="13" fill={c.skinShade} opacity="0.9" />
+  </g>
+);
+
+const Glasses: React.FC<{ frame: number }> = ({ frame }) => {
+  const glint = 0.25 + 0.2 * Math.sin(frame / 37);
+  return (
+    <g fill="none" stroke="#14171F" strokeWidth="4.5" strokeLinejoin="round">
+      {[167, 233].map((ex) => (
+        <g key={ex}>
+          <rect x={ex - 25} y="167" width="50" height="42" rx="15" fill="#BFE3FF" fillOpacity="0.1" />
+          <path d={`M${ex - 14} 178 L${ex - 4} 172`} stroke="#FFFFFF" strokeOpacity={glint} strokeWidth="3.5"
+                strokeLinecap="round" />
+        </g>
+      ))}
+      <path d="M192 186 Q200 180 208 186" />
+      <path d="M142 186 L124 194 M258 186 L276 194" />
+    </g>
+  );
+};
 
 const sleeveColor = (id: PresenterId, o: Outfit) =>
   o.style === "turtleneck" ? (id === "b" ? o.jacket : o.top) : o.jacket;
@@ -187,7 +234,7 @@ const Torso: React.FC<{ id: PresenterId; outfit: Outfit }> = ({ id, outfit }) =>
           <path d="M193 330 L207 330 L204 342 L196 342 Z" fill="#00000030" />
         </g>
       )}
-      {style === "open-collar" && <path d="M190 326 L200 354 L210 326 Z" fill="#D9A27E" opacity="0.9" />}
+      {style === "open-collar" && <path d="M190 326 L200 354 L210 326 Z" fill={id === "c" ? "#744630" : "#D9A27E"} opacity="0.9" />}
       {style === "blazer" && (
         <g>
           <path d="M178 330 Q200 354 222 330" stroke={accent} strokeWidth="3" fill="none" />
@@ -208,7 +255,7 @@ const Torso: React.FC<{ id: PresenterId; outfit: Outfit }> = ({ id, outfit }) =>
   );
 };
 
-const SKIN_TONES: Record<PresenterId, string> = { a: "#C98B63", b: "#F0C4A1" };
+const SKIN_TONES: Record<PresenterId, string> = { a: "#C98B63", b: "#F0C4A1", c: "#8D5A3C" };
 
 /** A relaxed hand resting on the desk, fingers pointing toward the body's centre line. */
 const Hand: React.FC<{ x: number; y: number; flip: boolean; skin: string; open: number }> = ({ x, y, flip, skin, open }) => {
@@ -236,13 +283,21 @@ const Forearms: React.FC<{ id: PresenterId; outfit: Outfit; lift: number; open: 
   const skin = SKIN_TONES[id];
   return (
     <g>
+      <path d="M52 496 L46 548 L104 548 L101 496 Z M348 496 L354 548 L296 548 L299 496 Z" fill={sleeve} />
+      <g stroke="#00000059" strokeWidth="6" fill="none" strokeLinecap="round">
+        <path d="M101 496 L104 548" />
+        <path d="M299 496 L296 548" />
+      </g>
+      <path d="M54 496 L51 540 M346 496 L349 540" stroke="#FFFFFF" strokeOpacity="0.12" strokeWidth="5" fill="none" />
       <g>
         <path d="M46 546 Q52 594 100 602 L150 604 L154 580 L112 574 Q102 566 104 548 Z" fill={sleeve} />
+        <circle cx="75" cy="552" r="30" fill={sleeve} />
         <path d="M142 576 L156 576 L158 604 L144 604 Z" fill={cuff} />
         <Hand x={174} y={592} flip={false} skin={skin} open={0} />
       </g>
-      <g transform={`rotate(${-lift} 320 556)`}>
+      <g transform={`rotate(${-lift} 325 552)`}>
         <path d="M354 546 Q348 594 300 602 L250 604 L246 580 L288 574 Q298 566 296 548 Z" fill={sleeve} />
+        <circle cx="325" cy="552" r="30" fill={sleeve} />
         <path d="M258 576 L244 576 L242 604 L256 604 Z" fill={cuff} />
         <Hand x={226} y={592} flip skin={skin} open={open} />
       </g>
@@ -309,7 +364,8 @@ export const Presenter: React.FC<{
         <ellipse cx="200" cy="190" rx={c.faceRx} ry={c.faceRy} fill={c.skin} />
         <ellipse cx={200 + shift * 0.6} cy="268" rx={c.faceRx * 0.55} ry="14" fill={c.skinShade} opacity="0.18" />
 
-        {id === "a" ? <MayaHairFront c={c} /> : <LeoHair c={c} />}
+        {id === "c" && <TheoBeard c={c} mx={mx} />}
+        {id === "a" ? <MayaHairFront c={c} /> : id === "b" ? <LeoHair c={c} /> : <TheoHair c={c} />}
         {id === "a" && (
           <g fill="none" stroke={outfit.accent} strokeWidth="4">
             <circle cx={200 - c.faceRx - shift * 0.3} cy="226" r="9" />
@@ -318,7 +374,7 @@ export const Presenter: React.FC<{
         )}
 
         <g transform={`translate(${shift} 0)`}>
-          <g stroke={c.hair} strokeWidth={id === "b" ? 8 : 6} strokeLinecap="round" fill="none">
+          <g stroke={c.hair} strokeWidth={id === "a" ? 6 : 8} strokeLinecap="round" fill="none">
             <path d={`M150 ${160 + brow * 0.8} Q166 ${150 + brow} 184 ${157 + brow - d.question * 3}`} />
             <path d={`M216 ${157 + brow - d.question * 3} Q234 ${150 + brow} 250 ${160 + brow * 0.8}`} />
           </g>
@@ -339,6 +395,7 @@ export const Presenter: React.FC<{
             <path key={ex} d={`M${ex - 13} 201 Q${ex} ${196 - smile * 3} ${ex + 13} 201`} stroke={c.skinShade}
                   strokeWidth="3" fill="none" strokeLinecap="round" opacity={(smile - 0.45) * 1.6} />
           ))}
+          {id === "c" && <Glasses frame={frame} />}
           <path d="M197 205 Q192 224 200 228 Q207 229 210 225" stroke={c.skinShade} strokeWidth="4"
                 fill="none" strokeLinecap="round" />
           <ellipse cx="146" cy="226" rx="14" ry="8" fill="#E0757A" opacity="0.28" />

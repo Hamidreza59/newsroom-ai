@@ -14,6 +14,7 @@ from newsroom_core.models import (
     Quiz,
     QuizDraft,
 )
+from newsroom_core.text import short_phrase
 
 from newsroom_agents.agents.base import Agent
 from newsroom_agents.agents.scriptwriter import first_sentences, lead_for
@@ -94,7 +95,7 @@ class ExplainerAgent(Agent):
 
     def fallback(self, entry: dict) -> ExplainerCopy:
         sentences = first_sentences(entry["text"].split("Keywords:")[0], 4)
-        steps = [s if len(s) <= 60 else s[:57].rsplit(" ", 1)[0] + "…" for s in sentences[:3]]
+        steps = [short_phrase(s, 10) for s in sentences[:3]]
         return ExplainerCopy(
             title=entry["title"][:40],
             steps=steps,
@@ -114,7 +115,7 @@ class QuizMaster(Agent):
 
     async def run(self, stories: list[NewsSegment], materials: dict[str, str],
                   snap: MarketSnapshot, show_date: str) -> Quiz:
-        reveal, reveal_lines = await self.yesterday(show_date)
+        previous = await self.previous(show_date)
         listing = "\n".join(f"{s.story_id} | {s.headline} | {s.narration}" for s in stories)
         system = (
             f"You write the daily quiz for '{self.show_name}'. Ask one multiple-choice question "
@@ -137,8 +138,8 @@ class QuizMaster(Agent):
                                     "the answer on tomorrow's show."),
         ]
         return Quiz(question=draft.question, options=draft.options,
-                    answer_index=draft.answer_index, lines=lines, reveal=reveal,
-                    reveal_lines=reveal_lines)
+                    answer_index=draft.answer_index, lines=lines,
+                    explanation=self.explain(draft, materials, snap), **previous)
 
     @staticmethod
     def validate(draft: QuizDraft, materials: dict[str, str]) -> str | None:
@@ -169,15 +170,28 @@ class QuizMaster(Agent):
                          options=[q.name for q in order], answer_index=order.index(top),
                          story_id="market")
 
-    async def yesterday(self, show_date: str) -> tuple[str, list[Line]]:
+    @staticmethod
+    def explain(draft: QuizDraft, materials: dict[str, str], snap: MarketSnapshot) -> str:
+        """One deterministic sentence from the source material that states the answer."""
+        answer = draft.options[draft.answer_index]
+        if draft.story_id == "market":
+            q = next((q for q in snap.watchlist if q.name == answer), None)
+            return f"{answer} moved {abs(q.change_pct):.1f} percent, the biggest watchlist move." \
+                if q else ""
+        sentences = first_sentences(materials.get(draft.story_id, ""), 12)
+        hit = next((s for s in sentences if _norm(answer) in _norm(s)), "")
+        return hit if len(hit) <= 160 else short_phrase(hit, 24) + "."
+
+    async def previous(self, show_date: str) -> dict:
+        """The most recent quiz from the last 7 days, revealed before today's: Monday answers Friday."""
         prev = await self.tools.call("recent_segments", kind="quiz", before=show_date, days=7)
         if not prev:
-            return "", []
+            return {}
         p = prev[0]["payload"]
         letter = LETTERS[p["answer_index"]]
         answer = p["options"][p["answer_index"]]
-        text = f"{letter}: {answer}"
-        lines = [Line(speaker="a", text=f"First, last show's quiz: {p['question']}"),
-                 Line(speaker="b", text=f"The answer was {letter}, {answer}. Well done if you got it!")]
-        return text, lines
-
+        note = p.get("explanation", "")
+        lines = [Line(speaker="a", text=f"Last time we asked: {p['question']}"),
+                 Line(speaker="b", text=f"The answer was {letter}, {answer}. {note}".strip())]
+        return {"reveal": f"{letter}: {answer}", "reveal_question": p["question"],
+                "reveal_explanation": note, "reveal_lines": lines}

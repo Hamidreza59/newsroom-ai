@@ -1,6 +1,7 @@
 import React from "react";
 import { spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { Panel, Pill } from "../components/Chrome";
+import { fitSize } from "../fit";
 import { body, categoryColor, color, display } from "../theme";
 import type { Scene } from "../types";
 import { reveal, SceneFrame, useSceneDuration } from "./SceneFrame";
@@ -60,7 +61,7 @@ export const NewsScene: React.FC<{ scene: Scene }> = ({ scene }) => {
             STORY {scene.index} OF {scene.total}
           </div>
         </div>
-        <div style={{ marginTop: 34, fontFamily: display, fontSize: 70, fontWeight: 600, lineHeight: 1.08,
+        <div style={{ marginTop: 34, fontFamily: display, fontSize: fitSize(scene.headline, 1060, 70, 44, 2, 0.56), fontWeight: 600, lineHeight: 1.08,
                       color: color.text, maxWidth: 1060, opacity: pop,
                       transform: `translateY(${(1 - pop) * 24}px)` }}>
           {scene.headline}
@@ -74,7 +75,7 @@ export const NewsScene: React.FC<{ scene: Scene }> = ({ scene }) => {
               <div key={i} style={{ display: "flex", alignItems: "flex-start", gap: 20, marginBottom: 22, opacity: t,
                                     transform: `translateX(${(1 - t) * 36}px)` }}>
                 <div style={{ marginTop: 13, width: 16, height: 16, borderRadius: 5, background: tone, flexShrink: 0 }} />
-                <div style={{ fontFamily: body, fontSize: 34, color: color.text, lineHeight: 1.3, fontWeight: 500 }}>{p}</div>
+                <div style={{ fontFamily: body, fontSize: fitSize(p, 1000, 34, 24, 2), color: color.text, lineHeight: 1.3, fontWeight: 500 }}>{p}</div>
               </div>
             );
           })}

@@ -32,6 +32,7 @@ COLORS = {
     "data": ("#2E7D32", "6 4"),
     "ext": ("#6B7280", "2 4"),
     "retry": ("#E65100", "5 4"),
+    "flow": ("#4a5565", None),
 }
 
 ICONS = {
@@ -185,13 +186,13 @@ class Svg:
             self.text(cx + 30, cy, txt, size=13, anchor="start")
         return y + h
 
-    def legend(self, y) -> None:
+    def legend(self, y, kinds=("user", "pipe", "cicd", "data", "ext")) -> None:
         names = {"user": "User traffic", "pipe": "Daily pipeline", "cicd": "CI/CD and admin",
-                 "data": "Data and secrets", "ext": "External calls"}
+                 "data": "Data and secrets", "ext": "External calls", "flow": "Graph flow"}
         self.add(f'<rect x="32" y="{y}" width="{self.w - 64}" height="44" rx="10" fill="#fff" stroke="#C5CEDA" stroke-width="1.5"/>')
         self.text(52, y + 27, "Legend", size=13, anchor="start", weight="600")
         x = 140
-        for kind in ("user", "pipe", "cicd", "data", "ext"):
+        for kind in kinds:
             color, dash = COLORS[kind]
             da = f' stroke-dasharray="{dash}"' if dash else ""
             self.add(f'<path d="M{x} {y + 22} H{x + 56}" stroke="{color}" stroke-width="2"{da} marker-end="url(#l-{kind})"/>')
@@ -319,7 +320,7 @@ def system_overview() -> None:
     s.conn([(1124, 624), (1172, 624)], "pipe", badge=(5, 0, 0.5, 0, -22))
     s.conn([(1208, 588), (1208, 460)], "pipe", badge=(6, 0, 0.5))
     s.conn([(1244, 384), (1416, 384), (1416, 624), (1484, 624)], "pipe", badge=(7, 1, 0.5, 0, 0))
-    s.conn([(1416, 744), (1484, 744)], "pipe")
+    s.conn([(1416, 624), (1416, 744), (1484, 744)], "pipe")
     s.conn([(1244, 624), (1292, 624)], "pipe", badge=(9, 0, 0.5, 0, -22))
     s.conn([(1244, 352), (1764, 352)], "ext", badge=(8, 0, 0.5))
     s.conn([(1764, 216), (1764, 472)], "ext", arrow="none")
@@ -398,20 +399,20 @@ def daily_pipeline() -> None:
 
     g = lambda a, b, pts, kind="data": s.conn(pts, kind)
     s.conn([(408, 584), (468, 584)], "data")
-    s.conn([(608, 584), (632, 584), (632, 416), (668, 416)], "data")
-    s.conn([(632, 512), (668, 512)], "data")
-    s.conn([(608, 584), (668, 584)], "data")
-    s.conn([(632, 584), (632, 656), (668, 656)], "data")
-    s.conn([(808, 512), (840, 512), (840, 584), (868, 584)], "data")
-    s.conn([(808, 584), (868, 584)], "data")
-    s.conn([(808, 656), (840, 656), (840, 584)], "data", arrow="none")
-    s.conn([(1008, 584), (1068, 584)], "data")
-    s.conn([(940, 612), (940, 688), (1068, 688)], "data")
-    s.conn([(808, 416), (1110, 416), (1110, 556)], "data")
-    s.conn([(1208, 584), (1268, 584)], "data")
-    s.conn([(1408, 584), (1468, 584)], "data")
-    s.conn([(1208, 688), (1540, 688), (1540, 610)], "data")
-    s.conn([(1608, 584), (1668, 584)], "data")
+    s.conn([(608, 584), (632, 584), (632, 416), (668, 416)], "flow")
+    s.conn([(632, 512), (668, 512)], "flow")
+    s.conn([(608, 584), (668, 584)], "flow")
+    s.conn([(632, 584), (632, 656), (668, 656)], "flow")
+    s.conn([(808, 512), (840, 512), (840, 584), (868, 584)], "flow")
+    s.conn([(808, 584), (868, 584)], "flow")
+    s.conn([(808, 656), (840, 656), (840, 584)], "flow", arrow="none")
+    s.conn([(1008, 584), (1068, 584)], "flow")
+    s.conn([(940, 612), (940, 688), (1068, 688)], "flow")
+    s.conn([(808, 416), (1110, 416), (1110, 556)], "flow")
+    s.conn([(1208, 584), (1268, 584)], "flow")
+    s.conn([(1408, 584), (1468, 584)], "flow")
+    s.conn([(1208, 688), (1540, 688), (1540, 610)], "flow")
+    s.conn([(1608, 584), (1668, 584)], "flow")
     s.conn([(1540, 558), (1540, 500), (1170, 500), (1170, 556)], "retry")
     s.text(1355, 492, "revise, max 2 rounds", size=12, fill="#E65100")
 
@@ -468,7 +469,7 @@ def daily_pipeline() -> None:
         (8, "pipe", "SNS emails hello@aeqora.ai on success, or on failure with the failed step and error."),
     ]
     end = s.key(32, 1256, 1856, flows, cols=2)
-    s.legend(end + 24)
+    s.legend(end + 24, kinds=("user", "pipe", "cicd", "data", "ext", "flow"))
     s.h = end + 24 + 44 + 24
     s.save("daily-pipeline")
 

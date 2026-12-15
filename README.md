@@ -21,7 +21,7 @@ Built as independently deployable microservices in one monorepo.
 
 </div>
 
-Architecture docs: [wiki Architecture page](https://github.com/Hamidreza59/newsroom-ai/wiki/Architecture) and [docs/architecture/](docs/architecture/).
+Architecture docs: [wiki Architecture page](https://github.com/Hamidreza59/newsroom-ai/wiki/Architecture).
 
 ---
 

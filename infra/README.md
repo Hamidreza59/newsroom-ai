@@ -182,7 +182,7 @@ Requires the Session Manager plugin for the AWS CLI.
 ## Notes
 
 - Changing the user data, AMI or instance type replaces the instance. Content is in S3, but the `mcp-data` volume (RAG archive, coverage memory) is lost on replacement.
-- The AMI is resolved from the public SSM parameter at deploy time, so a later `cdk deploy` may roll to a newer AMI.
+- The AMI is pinned via the `amiId` context in `cdk.json`, so `cdk deploy` never rolls the instance to a newer AMI. To patch the OS deliberately, update `amiId`: this REPLACES the instance (new instance id, update the GitHub `INSTANCE_ID` variable, `mcp-data` volume is lost). Unset `amiId` to fall back to the latest Amazon Linux 2023 AMI resolved at deploy time.
 
 ## Teardown
 

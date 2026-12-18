@@ -8,6 +8,7 @@
     "bedrockFastModel": "qwen.qwen3-vl-235b-a22b",
     "pipelineMode": "live",
     "youtubePrivacy": "public",
-    "scheduleEnabled": true
+    "scheduleEnabled": true,
+    "amiId": "ami-09ba92f973adb6794"
   }
 }

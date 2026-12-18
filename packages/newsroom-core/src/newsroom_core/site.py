@@ -115,6 +115,9 @@ class EpisodeSummary(_Camel):
     thumbnail_url: str | None
     video_url: str | None
     short_url: str | None
+    youtube_id: str | None = None
+    youtube_url: str | None = None
+    short_youtube_id: str | None = None
 
 
 class Chapter(_Camel):

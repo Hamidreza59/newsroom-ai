@@ -1,9 +1,11 @@
 const contactEmail = "hello@aeqora.ai";
+const youtubeChannelUrl = "https://www.youtube.com/@BitsAndBulls.show.1";
 
 export const siteConfig = {
   name: "Bits & Bulls",
   company: "Aeqora LLC",
   contactEmail,
+  youtubeChannelUrl,
   tagline: "Markets, AI, tech & biotech — explained daily",
   description:
     "Daily markets, AI, tech and biotech news, an AI-produced video show and weekly explainers.",
@@ -18,7 +20,7 @@ export const siteConfig = {
     { href: "/episodes", label: "Episodes" },
   ],
   social: [
-    { label: "YouTube", href: "#" },
+    { label: "YouTube", href: youtubeChannelUrl },
     { label: "X", href: "#" },
     { label: "LinkedIn", href: "#" },
   ],

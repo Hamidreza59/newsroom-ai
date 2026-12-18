@@ -46,6 +46,7 @@ export interface EpisodeDetail {
   quiz: EpisodeQuiz | null;
   scriptMarkdown: string | null;
   shortUrl: string | null;
+  shortYoutubeId: string | null;
   show: string;
   sources: EpisodeSource[];
   storyCount: number;
@@ -54,6 +55,8 @@ export interface EpisodeDetail {
   thumbnailUrl: string | null;
   title: string;
   videoUrl: string | null;
+  youtubeId: string | null;
+  youtubeUrl: string | null;
 }
 export interface EpisodeQuiz {
   answer: string | null;
@@ -76,11 +79,14 @@ export interface EpisodeSummary {
   date: string;
   durationSeconds: number | null;
   shortUrl: string | null;
+  shortYoutubeId: string | null;
   storyCount: number;
   summary: string;
   thumbnailUrl: string | null;
   title: string;
   videoUrl: string | null;
+  youtubeId: string | null;
+  youtubeUrl: string | null;
 }
 export interface Feature {
   dek: string;

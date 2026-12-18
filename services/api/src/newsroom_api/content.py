@@ -42,6 +42,15 @@ def _media_url(settings: Settings, day: str, name: str) -> str | None:
     return f"/media/{day}/{name}" if media_path(settings, day, name) else None
 
 
+def _youtube_fields(settings: Settings, day: str) -> dict:
+    path = settings.out_dir / day / "youtube_embed.json"
+    data = _read_json(path) if path.is_file() else None
+    if not isinstance(data, dict) or data.get("privacy") not in ("public", "unlisted"):
+        return {}
+    return {"youtube_id": data.get("videoId"), "youtube_url": data.get("url"),
+            "short_youtube_id": data.get("shortId")}
+
+
 def episode_dates(settings: Settings) -> list[str]:
     index = settings.out_dir / "web" / "index.json"
     dates = [e.get("date", "") for e in _read_json(index) or []] if index.exists() else []
@@ -62,6 +71,7 @@ def _summary_fields(settings: Settings, day: str, post: dict) -> dict:
         "thumbnail_url": _media_url(settings, day, "thumbnail.png"),
         "video_url": _media_url(settings, day, "video.mp4"),
         "short_url": _media_url(settings, day, "short.mp4"),
+        **_youtube_fields(settings, day),
     }
 
 

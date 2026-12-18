@@ -41,6 +41,16 @@ def cmd_auth(args: argparse.Namespace) -> None:
     print(f"\nYOUTUBE_REFRESH_TOKEN={creds.refresh_token}\n{STORE_STEPS}")
 
 
+def push_site_file(path: Path, bucket: str, site_prefix: str = "out", s3=None) -> str:
+    if s3 is None:
+        import boto3
+
+        s3 = boto3.client("s3")
+    key = f"{site_prefix}/{path.parent.name}/{path.name}"
+    s3.upload_file(str(path), bucket, key)
+    return key
+
+
 def cmd_upload(args: argparse.Namespace) -> None:
     episode_dir = Path(args.episode_dir)
     try:
@@ -54,6 +64,12 @@ def cmd_upload(args: argparse.Namespace) -> None:
     except uploader.UploadError as exc:
         sys.exit(f"error: {exc}")
     print(result.url)
+    site_file = uploader.write_site_file(episode_dir, result)
+    if site_file and (bucket := os.environ.get("CONTENT_BUCKET")):
+        try:
+            log.info("published %s", push_site_file(site_file, bucket))
+        except Exception as exc:  # noqa: BLE001
+            log.warning("site embed not published: %s; deploy the latest infra", exc)
 
 
 def main() -> None:

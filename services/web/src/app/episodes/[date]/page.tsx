@@ -10,7 +10,6 @@ import { Quiz } from "@/components/episodes/Quiz";
 import { Chip } from "@/components/ui/Chip";
 import { Unavailable } from "@/components/ui/Unavailable";
 import { getEpisode } from "@/lib/api";
-import { mediaUrl } from "@/lib/env";
 
 type Params = Promise<{ date: string }>;
 
@@ -43,7 +42,7 @@ export default async function EpisodePage({ params }: { params: Params }) {
         </div>
       </header>
 
-      <EpisodePlayer videoSrc={mediaUrl(ep.videoUrl)} thumbnailUrl={ep.thumbnailUrl} date={ep.date} chapters={ep.chapters} />
+      <EpisodePlayer youtubeId={ep.youtubeId} youtubeUrl={ep.youtubeUrl} thumbnailUrl={ep.thumbnailUrl} title={shortTitle(ep.title)} chapters={ep.chapters} />
 
       <div className="grid gap-10 lg:grid-cols-12">
         <div className="min-w-0 space-y-10 lg:col-span-7">

@@ -2,31 +2,26 @@ import { categories, fmtDate, fmtDuration } from "@newsroom/brand";
 import { Clock } from "lucide-react";
 import Link from "next/link";
 import { EpisodeCard, shortTitle } from "@/components/episodes/EpisodeCard";
-import { EpisodeVisual } from "@/components/episodes/EpisodeVisual";
+import { EpisodeMedia } from "@/components/episodes/EpisodeMedia";
 import { MarketOverviewPanel } from "@/components/markets/MarketOverviewPanel";
 import { TopStoriesGrid } from "@/components/news/TopStoriesGrid";
 import { SectionHeader } from "@/components/ui/Section";
 import { Unavailable } from "@/components/ui/Unavailable";
 import { getEpisode, getEpisodes, getHome } from "@/lib/api";
 import type { EpisodeDetail, EpisodeSummary } from "@/lib/contract";
-import { mediaUrl } from "@/lib/env";
 import { siteConfig } from "@/site.config";
 
 export const metadata = { title: { absolute: `${siteConfig.name} · ${siteConfig.tagline}` } };
 
 function Hero({ episode, detail }: { episode: EpisodeSummary; detail: EpisodeDetail | null }) {
-  const video = mediaUrl(episode.videoUrl);
   return (
     <section aria-labelledby="hero-heading" className="card overflow-hidden">
-      {video ? (
-        <video controls preload="metadata" className="aspect-video w-full bg-black">
-          <source src={video} type="video/mp4" />
-        </video>
-      ) : (
-        <Link href={`/episodes/${episode.date}`} aria-label="Open latest episode">
-          <EpisodeVisual thumbnailUrl={episode.thumbnailUrl} date={episode.date} />
-        </Link>
-      )}
+      <EpisodeMedia
+        youtubeId={episode.youtubeId}
+        youtubeUrl={episode.youtubeUrl}
+        thumbnailUrl={episode.thumbnailUrl}
+        title={shortTitle(episode.title)}
+      />
       <div className="grid gap-6 p-5 sm:p-6 md:grid-cols-[1.4fr_1fr]">
         <div>
           <div className="eyebrow cat-text mb-2" style={{ ["--cat" as string]: categories.markets.color }}>Latest episode</div>

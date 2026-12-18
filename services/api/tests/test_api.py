@@ -83,12 +83,17 @@ def test_home(client):
 
 def test_episode_list_and_detail(client):
     listing = client.get("/api/episodes").json()
-    assert [e["date"] for e in listing] == ["2026-11-20", "2026-11-19"]
+    assert [e["date"] for e in listing] == ["2026-11-20", "2026-11-19", "2026-11-18"]
     first = listing[0]
     assert first["durationSeconds"] == 230 and first["storyCount"] == 2
     assert first["videoUrl"] == "/media/2026-11-20/video.mp4"
     assert first["thumbnailUrl"] == "/media/2026-11-20/thumbnail.png" and first["shortUrl"] is None
     assert listing[1]["videoUrl"] is None
+    assert first["youtubeId"] is None and first["shortYoutubeId"] is None
+    assert listing[1]["youtubeId"] == "abc123" and listing[1]["shortYoutubeId"] == "sh0rt"
+    assert listing[1]["youtubeUrl"] == "https://www.youtube.com/watch?v=abc123"
+    assert listing[2]["youtubeId"] is None and listing[2]["youtubeUrl"] is None
+    assert client.get("/api/episodes/2026-11-19").json()["youtubeId"] == "abc123"
     detail = client.get("/api/episodes/2026-11-20").json()
     assert detail["chapters"][1] == {"time": "0:30", "title": "Markets"}
     assert detail["sources"][0]["publisher"] == "Wire" and detail["quiz"]["answer"] == "B"

@@ -281,6 +281,11 @@ export class NewsroomPipelineStack extends cdk.Stack {
         resources: spec.s3Prefixes.map((p) => props.bucket.arnForObjects(`${p}/*`)),
       }),
     );
+    if (name === "youtube") {
+      role.addToPrincipalPolicy(
+        new iam.PolicyStatement({ actions: ["s3:PutObject"], resources: [props.bucket.arnForObjects("out/*/youtube_embed.json")] }),
+      );
+    }
     if (name === "agents") {
       role.addToPrincipalPolicy(
         new iam.PolicyStatement({ actions: ["s3:DeleteObject"], resources: [props.bucket.arnForObjects("episodes/*")] }),

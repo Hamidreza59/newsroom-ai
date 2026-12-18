@@ -384,3 +384,37 @@ def test_dry_run_lists_captions_and_playlists(episode, monkeypatch, capsys):
 def test_auth_scopes():
     assert uploader.SCOPES == ["https://www.googleapis.com/auth/youtube.upload",
                                "https://www.googleapis.com/auth/youtube.force-ssl"]
+
+
+def site_file(episode, privacy, short=False):
+    if short:
+        add_short(episode)
+    _, result = run(episode, FakeYouTube(), {"YOUTUBE_PRIVACY": privacy})
+    return result, uploader.write_site_file(episode, result)
+
+
+@pytest.mark.parametrize("privacy", ["public", "unlisted"])
+def test_site_file_written_for_public_and_unlisted(episode, privacy):
+    result, path = site_file(episode, privacy, short=True)
+    assert json.loads(path.read_text()) == {
+        "videoId": "vid1", "url": "https://www.youtube.com/watch?v=vid1", "shortId": "vid2",
+        "shortUrl": "https://www.youtube.com/watch?v=vid2", "privacy": privacy}
+
+
+def test_site_file_never_written_for_private(episode):
+    _, path = site_file(episode, "private")
+    assert path is None and not (episode / uploader.SITE_FILE).exists()
+
+
+def test_review_forced_private_writes_no_site_file(episode):
+    (episode / "guardrails.json").write_text(json.dumps({"needs_review": True}))
+    _, path = site_file(episode, "public")
+    assert path is None
+
+
+def test_push_site_file_key(episode):
+    _, path = site_file(episode, "public")
+    pushed = []
+    s3 = SimpleNamespace(upload_file=lambda f, b, k: pushed.append((f, b, k)))
+    assert cli.push_site_file(path, "bkt", s3=s3) == "out/2026-12-08/youtube_embed.json"
+    assert pushed == [(str(path), "bkt", "out/2026-12-08/youtube_embed.json")]

@@ -56,9 +56,15 @@ def out_dir(tmp_path_factory):
     out = tmp_path_factory.mktemp("out")
     write_episode(out, "2026-11-20", ["video.mp4", "thumbnail.png", "notes.txt"])
     write_episode(out, "2026-11-19", [])
+    (out / "2026-11-19" / "youtube_embed.json").write_text(json.dumps({
+        "videoId": "abc123", "url": "https://www.youtube.com/watch?v=abc123", "shortId": "sh0rt",
+        "shortUrl": "https://www.youtube.com/watch?v=sh0rt", "privacy": "public"}))
+    write_episode(out, "2026-11-18", [])
+    (out / "2026-11-18" / "youtube_embed.json").write_text(json.dumps({
+        "videoId": "priv", "url": "https://www.youtube.com/watch?v=priv", "privacy": "private"}))
     (out / "web").mkdir(exist_ok=True)
     (out / "web" / "index.json").write_text(json.dumps(
-        [{"date": "2026-11-19"}, {"date": "2026-11-20"}]))
+        [{"date": "2026-11-18"}, {"date": "2026-11-19"}, {"date": "2026-11-20"}]))
     write_feature(out)
     (out / "secret.txt").write_text("secret")
     return out

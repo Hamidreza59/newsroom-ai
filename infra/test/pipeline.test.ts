@@ -166,6 +166,16 @@ describe("NewsroomPipelineStack", () => {
     }
   });
 
+  it("youtube may additionally PutObject only out/*/youtube_embed.json", () => {
+    const puts = roleStatements(template, tasks.youtube.logicalId, "TaskRoleArn").filter(
+      (s) => actionsOf(s).length === 1 && actionsOf(s)[0] === "s3:PutObject",
+    );
+    expect(puts).toHaveLength(1);
+    const resource = JSON.stringify(puts[0].Resource);
+    expect(resource).toContain("out/*/youtube_embed.json");
+    expect(resource.match(/\/\*/g)).toHaveLength(1);
+  });
+
   it("only the agents step runs --fresh, and only the agents role can delete (episodes/* only)", () => {
     for (const [name, { def, logicalId }] of Object.entries(tasks)) {
       const command = def.Properties.ContainerDefinitions[0].Command as string[];

@@ -142,3 +142,13 @@ def test_fresh_batches_deletes_over_1000_keys(tmp_path):
 def test_fresh_flag_parses():
     assert step.build_parser().parse_args(["--fresh", "--", "true"]).fresh is True
     assert step.build_parser().parse_args(["--", "true"]).fresh is False
+
+
+def test_site_push_includes_pulled_unchanged_site_files(tmp_path):
+    s3 = FakeS3({"episodes/2026-12-08/episode.json": b"e", "episodes/2026-12-08/thumbnail.png": b"t",
+                 "episodes/2026-12-08/package.json": b"{}"})
+    code = run(s3, tmp_path, py("pass"), pulls=["episodes"], pushes=["site"])
+    assert code == 0
+    assert s3.objects["out/2026-12-08/episode.json"] == b"e"
+    assert s3.objects["out/2026-12-08/thumbnail.png"] == b"t"
+    assert "out/2026-12-08/package.json" not in s3.objects

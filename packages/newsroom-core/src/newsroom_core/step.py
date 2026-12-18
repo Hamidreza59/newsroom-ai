@@ -14,6 +14,7 @@ log = logging.getLogger("newsroom_step")
 
 STATE_KEY = "state/newsroom.db"
 SITE_EXCLUDES = ("*.wav", "*.mp4")
+SITE_FILES = ("episode.json", "thumbnail.png", "script.md")
 PULLS = ("episodes", "web")
 PUSHES = ("episodes", "site")
 
@@ -78,6 +79,15 @@ def upload_changed(s3, bucket: str, root: Path, prefix: str, before: Snapshot,
     return count
 
 
+def upload_site_files(s3, bucket: str, root: Path, prefix: str) -> int:
+    count = 0
+    for name in SITE_FILES:
+        if (root / name).is_file():
+            s3.upload_file(str(root / name), bucket, f"{prefix}{name}")
+            count += 1
+    return count
+
+
 def restore_state(s3, bucket: str, data_dir: Path) -> bool:
     if STATE_KEY not in list_keys(s3, bucket, STATE_KEY):
         return False
@@ -121,6 +131,7 @@ def run_step(s3, bucket: str, date: str, out_dir: Path, data_dir: Path, pulls: l
         if "episodes" in pushes:
             upload_changed(s3, bucket, episode, f"episodes/{date}/", before_episode)
         if "site" in pushes:
+            upload_site_files(s3, bucket, episode, f"{site_prefix}/{date}/")
             upload_changed(s3, bucket, episode, f"{site_prefix}/{date}/", before_episode, SITE_EXCLUDES)
             upload_changed(s3, bucket, web, f"{site_prefix}/web/", before_web)
         if state and snapshot(data_dir).get("newsroom.db") != before_db:

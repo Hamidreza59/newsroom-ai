@@ -39,6 +39,8 @@ MAX_DESCRIPTION_BYTES = 5000
 MAX_TAG_CHARS = 450
 CREDENTIAL_VARS = ("YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN")
 RESULT_FILE = "youtube_result.json"
+SITE_FILE = "youtube_embed.json"
+PUBLIC_PRIVACIES = ("public", "unlisted")
 
 
 class UploadError(Exception):
@@ -330,6 +332,17 @@ def _same_run(existing: YouTubeResult, run_id: str) -> bool:
 
 def _write_result(episode_dir: Path, result: YouTubeResult) -> None:
     (episode_dir / RESULT_FILE).write_text(result.model_dump_json(indent=2))
+
+
+def write_site_file(episode_dir: Path, result: YouTubeResult) -> Path | None:
+    if result.privacy not in PUBLIC_PRIVACIES:
+        log.info("not publishing embed info: video is %s", result.privacy)
+        return None
+    path = episode_dir / SITE_FILE
+    path.write_text(json.dumps({
+        "videoId": result.video_id, "url": result.url, "shortId": result.short_id,
+        "shortUrl": result.short_url, "privacy": result.privacy}, indent=2))
+    return path
 
 
 def describe(plan: Plan) -> str:

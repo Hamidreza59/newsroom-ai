@@ -418,3 +418,18 @@ def test_push_site_file_key(episode):
     s3 = SimpleNamespace(upload_file=lambda f, b, k: pushed.append((f, b, k)))
     assert cli.push_site_file(path, "bkt", s3=s3) == "out/2026-12-08/youtube_embed.json"
     assert pushed == [(str(path), "bkt", "out/2026-12-08/youtube_embed.json")]
+
+
+def test_site_push_failure_is_a_warning_not_fatal(episode, monkeypatch, caplog, capsys):
+    run(episode, FakeYouTube(), {"YOUTUBE_PRIVACY": "public"})
+    monkeypatch.setenv("CONTENT_BUCKET", "bkt")
+    monkeypatch.setenv("YOUTUBE_PRIVACY", "public")
+    monkeypatch.setattr(uploader, "build", lambda *a, **k: FakeYouTube())
+    monkeypatch.setattr(uploader, "credentials_from_env", lambda env=None: None)
+
+    def denied(*a, **k):
+        raise RuntimeError("AccessDenied")
+    monkeypatch.setattr(cli, "push_site_file", denied)
+    cli.cmd_upload(SimpleNamespace(episode_dir=str(episode), dry_run=False))
+    assert "site embed not published: AccessDenied; deploy the latest infra" in caplog.text
+    assert "youtube.com/watch" in capsys.readouterr().out

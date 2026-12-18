@@ -66,7 +66,10 @@ def cmd_upload(args: argparse.Namespace) -> None:
     print(result.url)
     site_file = uploader.write_site_file(episode_dir, result)
     if site_file and (bucket := os.environ.get("CONTENT_BUCKET")):
-        log.info("published %s", push_site_file(site_file, bucket))
+        try:
+            log.info("published %s", push_site_file(site_file, bucket))
+        except Exception as exc:  # noqa: BLE001
+            log.warning("site embed not published: %s; deploy the latest infra", exc)
 
 
 def main() -> None:

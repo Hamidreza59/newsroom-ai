@@ -17,6 +17,7 @@ export interface NewsroomLaunchStackProps extends cdk.StackProps {
   githubBranch: string;
   domain: string;
   createOidcProvider: boolean;
+  amiId?: string;
 }
 
 export const PIPELINE_SERVICES = ["agents", "voice", "studio", "publisher", "youtube"] as const;
@@ -128,11 +129,15 @@ export class NewsroomLaunchStack extends cdk.Stack {
       fs.readFileSync(path.join(__dirname, "user-data.sh"), "utf8"),
     );
 
+    const machineImage = props.amiId
+      ? ec2.MachineImage.genericLinux({ [this.region]: props.amiId })
+      : ec2.MachineImage.latestAmazonLinux2023({ cpuType: ec2.AmazonLinuxCpuType.ARM_64 });
+
     const instance = new ec2.Instance(this, "Host", {
       vpc,
       vpcSubnets: { subnetType: ec2.SubnetType.PUBLIC },
       instanceType: new ec2.InstanceType(props.instanceType),
-      machineImage: ec2.MachineImage.latestAmazonLinux2023({ cpuType: ec2.AmazonLinuxCpuType.ARM_64 }),
+      machineImage,
       securityGroup,
       role,
       userData,

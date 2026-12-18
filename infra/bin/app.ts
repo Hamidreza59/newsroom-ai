@@ -20,6 +20,7 @@ const launch = new NewsroomLaunchStack(app, "NewsroomLaunchStack", {
   githubSubPrefix: ctx("githubSubPrefix") ?? "repo:Hamidreza59@8699424/newsroom-ai@1470544678",
   githubBranch: ctx("githubBranch") ?? "main",
   domain: ctx("domain") ?? "aeqora.ai",
+  amiId: ctx("amiId") || undefined,
   createOidcProvider: String(ctx("createOidcProvider") ?? "true") !== "false",
 });
 

@@ -21,6 +21,20 @@ function build(overrides: Partial<NewsroomLaunchStackProps> = {}) {
   return Template.fromStack(stack);
 }
 
+describe("AMI pinning", () => {
+  it("uses the literal AMI id when amiId is set", () => {
+    const t = build({ amiId: "ami-09ba92f973adb6794" });
+    const [instance] = Object.values(t.findResources("AWS::EC2::Instance"));
+    expect(instance.Properties.ImageId).toBe("ami-09ba92f973adb6794");
+  });
+
+  it("falls back to the SSM-resolved AMI when amiId is unset", () => {
+    const t = build();
+    const [instance] = Object.values(t.findResources("AWS::EC2::Instance"));
+    expect(instance.Properties.ImageId).toEqual({ Ref: expect.stringContaining("SsmParameterValue") });
+  });
+});
+
 describe("NewsroomLaunchStack", () => {
   const template = build();
 

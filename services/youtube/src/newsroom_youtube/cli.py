@@ -64,9 +64,9 @@ def cmd_upload(args: argparse.Namespace) -> None:
     except uploader.UploadError as exc:
         sys.exit(f"error: {exc}")
     print(result.url)
-    if site_file := uploader.write_site_file(episode_dir, result):
-        if bucket := os.environ.get("CONTENT_BUCKET"):
-            log.info("published %s", push_site_file(site_file, bucket))
+    site_file = uploader.write_site_file(episode_dir, result)
+    if site_file and (bucket := os.environ.get("CONTENT_BUCKET")):
+        log.info("published %s", push_site_file(site_file, bucket))
 
 
 def main() -> None:

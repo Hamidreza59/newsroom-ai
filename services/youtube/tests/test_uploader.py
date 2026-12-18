@@ -395,7 +395,7 @@ def site_file(episode, privacy, short=False):
 
 @pytest.mark.parametrize("privacy", ["public", "unlisted"])
 def test_site_file_written_for_public_and_unlisted(episode, privacy):
-    result, path = site_file(episode, privacy, short=True)
+    _, path = site_file(episode, privacy, short=True)
     assert json.loads(path.read_text()) == {
         "videoId": "vid1", "url": "https://www.youtube.com/watch?v=vid1", "shortId": "vid2",
         "shortUrl": "https://www.youtube.com/watch?v=vid2", "privacy": privacy}

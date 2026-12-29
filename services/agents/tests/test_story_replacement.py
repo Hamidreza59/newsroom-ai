@@ -212,10 +212,13 @@ def test_fallback_copy_no_longer_forces_review_but_risky_cases_still_do():
     guard.add("output", "story_fallback", "warn", "editor", "A story")
     guard.add("output", "story_replaced", "info", "editor", "A -> B")
     assert not guard.needs_review
-    for rule in ("market_fallback", "political_story_kept"):
-        risky = GuardrailLog()
-        risky.add("output", rule, "block", "editor", "x")
-        assert risky.needs_review
+    safe = GuardrailLog()
+    for rule in ("market_fallback", "feature_fallback"):
+        safe.add("output", rule, "warn", "editor", "x")
+    assert not safe.needs_review
+    risky = GuardrailLog()
+    risky.add("output", "political_story_kept", "block", "editor", "x")
+    assert risky.needs_review
 
 
 def test_run_notes_summarize_swaps_fallbacks_and_review():

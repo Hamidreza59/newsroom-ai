@@ -157,7 +157,7 @@ class FeatureWriter(Agent):
             issues = [] if draft == template else self.check(draft, material)
         used_fallback = draft == template or bool(issues)
         if issues:
-            self.guard.add("output", "feature_fallback", "block", self.role, "; ".join(issues))
+            self.guard.add("output", "feature_fallback", "warn", self.role, "; ".join(issues))
             draft = template
         return FeatureResult(self.redact(draft), entry, related, sources, used_fallback, issues)
 

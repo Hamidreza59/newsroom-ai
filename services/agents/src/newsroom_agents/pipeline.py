@@ -292,7 +292,7 @@ def build_graph(nr: Newsroom):
         review, script, snap = state["review"], state["script"], state["snapshot"]
         mode, holiday = state.get("market_mode", "open"), state.get("holiday", "")
         if review["market"] and mode == "open":
-            nr.guard.add("output", "market_fallback", "block", "editor", "; ".join(review["market"]))
+            nr.guard.add("output", "market_fallback", "warn", "editor", "; ".join(review["market"]))
             script = script.model_copy(update={"market": nr.analyst.fallback(snap)})
         items = list(state["items"])
         desks = dict(state.get("desks", {}))

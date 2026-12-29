@@ -409,7 +409,7 @@ const DeskFront: React.FC<{ showName: string }> = ({ showName }) => {
 export const NewsroomSet: React.FC<{ episode: Episode; tv: React.ReactNode }> = ({ episode, tv }) => (
   <div style={{ position: "absolute", left: 0, top: 0, width: WORLD.w, height: WORLD.h, fontFamily: body }}>
     <BackWall />
-    <MonitorWall />
+    {!episode.marketClosed && <MonitorWall />}
     <Floor />
     <BigTV>{tv}</BigTV>
     <Spotlights />

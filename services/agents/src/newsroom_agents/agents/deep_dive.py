@@ -101,7 +101,7 @@ class DeepDive(Agent):
         return best[1:] if best else None
 
     async def run(self, reports: list[DeskReport], main_items: list[NewsItem],
-                  snap: MarketSnapshot, show_date: str,
+                  snap: MarketSnapshot | None, show_date: str,
                   ) -> DeepDiveResult | None:
         picked = self.choose(reports, {i.id for i in main_items})
         if not picked:
@@ -145,7 +145,7 @@ class DeepDive(Agent):
         self.log.info("writing deep dive: %s", item.title[:60])
         copy = await self.ask(system, user, DeepDiveCopy,
                               lambda: self.fallback(item, summary, why, context, earlier_titles))
-        chart = self.chart_symbol(item, summary, desk, snap)
+        chart = self.chart_symbol(item, summary, desk, snap) if snap else None
 
         def segment(c: DeepDiveCopy) -> DeepDiveSegment:
             beats = fit_beats(c, markets)

@@ -21,6 +21,8 @@ from newsroom_agents.agents.scriptwriter import first_sentences, lead_for
 from newsroom_agents.guardrails import UNTRUSTED_NOTICE, as_data
 
 LETTERS = "ABC"
+BUILTIN = {"market", "source"}
+OUTLETS = ("Reuters", "TechCrunch", "STAT News", "The Verge")
 
 
 def _norm(text: str) -> str:
@@ -33,9 +35,9 @@ class HookWriter(Agent):
     role = "hook-writer"
     tier = "fast"
 
-    async def run(self, stories: list[NewsSegment], snap: MarketSnapshot) -> list[Line]:
+    async def run(self, stories: list[NewsSegment], snap: MarketSnapshot | None) -> list[Line]:
         top = stories[0]
-        mover = max(snap.watchlist, key=lambda q: abs(q.change_pct), default=None)
+        mover = max(snap.watchlist, key=lambda q: abs(q.change_pct), default=None) if snap else None
         system = (
             f"You write the cold open of '{self.show_name}', the first five seconds of the video.\n"
             f"{self.cast()}\n"
@@ -52,9 +54,9 @@ class HookWriter(Agent):
                               lambda: HookCopy(lines=self.fallback(top, snap)))
         return copy.lines[:2]
 
-    def fallback(self, top: NewsSegment, snap: MarketSnapshot) -> list[Line]:
+    def fallback(self, top: NewsSegment, snap: MarketSnapshot | None) -> list[Line]:
         lines = [Line(speaker="a", text=f"{top.headline}.")]
-        mover = max(snap.watchlist, key=lambda q: abs(q.change_pct), default=None)
+        mover = max(snap.watchlist, key=lambda q: abs(q.change_pct), default=None) if snap else None
         if mover and abs(mover.change_pct) >= 2:
             verb = "jumped" if mover.change_pct > 0 else "slid"
             lines.append(Line(speaker="b", text=f"Plus, {mover.name} {verb} "
@@ -114,7 +116,7 @@ class QuizMaster(Agent):
     tier = "fast"
 
     async def run(self, stories: list[NewsSegment], materials: dict[str, str],
-                  snap: MarketSnapshot, show_date: str) -> Quiz:
+                  snap: MarketSnapshot | None, show_date: str) -> Quiz:
         previous = await self.previous(show_date)
         listing = "\n".join(f"{s.story_id} | {s.headline} | {s.narration}" for s in stories)
         system = (
@@ -124,11 +126,36 @@ class QuizMaster(Agent):
             "contain the answer. Max 90 characters. " + UNTRUSTED_NOTICE
         )
         draft = await self.ask(system, as_data("source", listing), QuizDraft,
-                               lambda: self.market_quiz(snap))
-        problem = None if draft.story_id == "market" else self.validate(draft, materials)
+                               lambda: self.backup(stories, snap))
+        problem = None if draft.story_id in BUILTIN else self.validate(draft, materials)
         if problem:
             self.guard.add("output", "quiz_invalid", "warn", self.role, problem)
-            draft = self.market_quiz(snap)
+            draft = self.backup(stories, snap)
+        return self.assemble(draft, materials, snap, previous)
+
+    async def refresh(self, quiz: Quiz, stories: list[NewsSegment], materials: dict[str, str],
+                      snap: MarketSnapshot | None) -> Quiz:
+        """Rebuild the quiz deterministically after its story was swapped; the recap stays."""
+        fresh = self.assemble(self.backup(stories, snap), materials, snap, {})
+        return fresh.model_copy(update={
+            "reveal": quiz.reveal, "reveal_question": quiz.reveal_question,
+            "reveal_explanation": quiz.reveal_explanation, "reveal_lines": quiz.reveal_lines})
+
+    @staticmethod
+    def backup(stories: list[NewsSegment], snap: MarketSnapshot | None) -> QuizDraft:
+        return QuizMaster.market_quiz(snap) if snap else QuizMaster.source_quiz(stories)
+
+    @staticmethod
+    def source_quiz(stories: list[NewsSegment]) -> QuizDraft:
+        top = stories[0]
+        others = [s for s in dict.fromkeys(x.source for x in stories) if s != top.source]
+        others += [o for o in OUTLETS if o != top.source and o not in others]
+        order = sorted([top.source, *others[:2]])
+        return QuizDraft(question=f"Which outlet reported: {top.headline}"[:90], options=order,
+                         answer_index=order.index(top.source), story_id="source")
+
+    def assemble(self, draft: QuizDraft, materials: dict[str, str], snap: MarketSnapshot | None,
+                 previous: dict) -> Quiz:
         lead = lead_for(0)
         co = "b" if lead == "a" else "a"
         options = "; ".join(f"{LETTERS[i]}, {o}" for i, o in enumerate(draft.options))
@@ -137,7 +164,7 @@ class QuizMaster(Agent):
             Line(speaker=lead, text=f"Is it {options}? Tell us in the comments, and we'll reveal "
                                     "the answer on tomorrow's show."),
         ]
-        return Quiz(question=draft.question, options=draft.options,
+        return Quiz(story_id=draft.story_id, question=draft.question, options=draft.options,
                     answer_index=draft.answer_index, lines=lines,
                     explanation=self.explain(draft, materials, snap), **previous)
 
@@ -171,11 +198,13 @@ class QuizMaster(Agent):
                          story_id="market")
 
     @staticmethod
-    def explain(draft: QuizDraft, materials: dict[str, str], snap: MarketSnapshot) -> str:
+    def explain(draft: QuizDraft, materials: dict[str, str], snap: MarketSnapshot | None) -> str:
         """One deterministic sentence from the source material that states the answer."""
         answer = draft.options[draft.answer_index]
+        if draft.story_id == "source":
+            return f"{answer} reported the story."
         if draft.story_id == "market":
-            q = next((q for q in snap.watchlist if q.name == answer), None)
+            q = next((q for q in snap.watchlist if q.name == answer), None) if snap else None
             return f"{answer} moved {abs(q.change_pct):.1f} percent, the biggest watchlist move." \
                 if q else ""
         sentences = first_sentences(materials.get(draft.story_id, ""), 12)

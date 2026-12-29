@@ -79,7 +79,8 @@ def build_post(episode_dir: Path) -> dict:
     scenes = episode["scenes"]
     market = next((s["headline"] for s in scenes if s["type"] == "market"), "")
     stories = [s["headline"] for s in scenes if s["type"] == "news"]
-    summary = f"Markets: {market}. Top stories: " + "; ".join(stories) + "." if stories else market
+    lead = f"Markets: {market}. Top stories: " if market else "Top stories: "
+    summary = lead + "; ".join(stories) + "." if stories else market
     return {
         "title": youtube["title"],
         "date": episode["date"],

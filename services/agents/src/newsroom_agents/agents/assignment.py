@@ -33,7 +33,9 @@ class AssignmentEditor:
         self.tools = tools
         self.guard = guard
 
-    async def run(self, reports: list[DeskReport], count: int, show_date: str) -> Rundown:
+    async def run(self, reports: list[DeskReport], count: int, show_date: str,
+                  limits: dict[DeskName, int] | None = None) -> Rundown:
+        limits = limits or {}
         queues = {r.desk: self._queue(r) for r in reports}
         notes = {s.item_id: s.why_it_matters for r in reports for s in r.stories}
         chosen: list[tuple[NewsItem, DeskName]] = []
@@ -45,7 +47,7 @@ class AssignmentEditor:
             return checked[item.id]
 
         async def take(desk: DeskName, cap: int) -> bool:
-            if sum(1 for _, d in chosen if d == desk) >= cap:
+            if sum(1 for _, d in chosen if d == desk) >= min(cap, limits.get(desk, cap)):
                 return False
             queue = queues.get(desk, [])
             while queue:
@@ -73,6 +75,29 @@ class AssignmentEditor:
         items = [await self.enrich(i) for i, _ in ordered]
         return Rundown(items=items, desks={i.id: d for i, d in ordered},
                        notes={i.id: notes[i.id] for i, _ in ordered if i.id in notes})
+
+    async def replacement(self, reports: list[DeskReport], chosen: dict[str, DeskName],
+                          items: list[NewsItem], failed: NewsItem, exclude: set[str],
+                          show_date: str, limits: dict[DeskName, int] | None = None,
+                          ) -> tuple[NewsItem, DeskName] | None:
+        """Next-best unused candidate for a failed story: same desk first, then any desk in balance."""
+        limits = limits or {}
+        desk = chosen[failed.id]
+        kept = [i for i in items if i.id != failed.id]
+        kept_desks = [chosen[i.id] for i in kept]
+        queues = {r.desk: self._queue(r) for r in reports}
+        cap = math.ceil(len(items) / len(DESK_ORDER))
+        order = [desk, *self._by_strength({d: q for d, q in queues.items() if d != desk})]
+        for d in order:
+            if d != desk and (kept_desks.count(d) >= min(cap, limits.get(d, cap))):
+                continue
+            for item in queues.get(d, []):
+                if item.id in exclude or item.id == failed.id or overlaps(item, [*kept, failed]):
+                    continue
+                if fresh := await self._against_archive(item, show_date):
+                    log.info("replacement for '%s': [%s] %s", failed.title[:45], d, item.title[:45])
+                    return await self.enrich(fresh), d
+        return None
 
     @staticmethod
     def _queue(report: DeskReport) -> list[NewsItem]:

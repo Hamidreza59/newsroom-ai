@@ -11,6 +11,7 @@ from datetime import date
 
 import pytest
 from mcp import Client
+from newsroom_agents.agents.desks import PRICE_NEWS_RE
 from newsroom_agents.estimate import estimate_seconds
 from newsroom_agents.pipeline import produce_episode
 from newsroom_core.config import Settings
@@ -101,6 +102,48 @@ async def test_offline_pipeline_end_to_end(offline_settings):
     assert (out / "web" / "post.md").read_text().startswith("# ")
     feed = json.loads((offline_settings.out_dir / "web" / "index.json").read_text())
     assert [e["date"] for e in feed] == ["2026-11-23"]
+
+
+async def test_market_holiday_episode_has_no_market_scene_or_ticker(offline_settings):
+    day = date(2026, 12, 25)
+    out = await produce_episode(offline_settings, day, record=False)
+
+    pkg = ShowPackage.model_validate_json((out / "package.json").read_text())
+    assert pkg.script.market_mode == "holiday" and pkg.script.holiday == "Christmas"
+    opening = "U.S. markets are closed today for Christmas, so we're focusing on AI and biotech."
+    assert opening in [ln.text for ln in pkg.script.intro]
+    finance = [s for s in pkg.script.stories if s.desk == "finance"]
+    assert len(finance) <= 1
+    assert not any(PRICE_NEWS_RE.search(f"{s.headline} {s.narration}") for s in finance)
+    assert not pkg.needs_review
+
+    voice.cmd_build(argparse.Namespace(date=day.isoformat(), tts="silent"))
+    episode = json.loads((out / "episode.json").read_text())
+    types = [s["type"] for s in episode["scenes"]]
+    assert "market" not in types and "news" in types and "deep_dive" in types
+    assert episode["ticker"] == [] and episode["marketClosed"] and episode["holiday"] == "Christmas"
+    assert episode["market"]["indices"] == [] and episode["market"]["gainers"] == []
+    yt = json.loads((out / "youtube.json").read_text())
+    assert "Market" not in yt["title"] and "Market data reflects" not in yt["description"]
+    assert "Markets:" not in yt["description"] and "Nasdaq" not in yt["tags"]
+    assert opening in yt["description"]
+    assert "## Markets" not in (out / "script.md").read_text()
+
+    summary = json.loads((out / "run_summary.json").read_text())
+    assert summary["market_mode"] == "holiday" and summary["needs_review"] is False
+    assert summary["notes"] == ["Holiday mode: Christmas, no market recap or ticker"]
+    assert (out / "run_summary.txt").read_text() == (
+        "Notes:\n- Holiday mode: Christmas, no market recap or ticker\n")
+
+    publisher.cmd_build(argparse.Namespace(date=day.isoformat()))
+    post = json.loads((out / "web" / "post.json").read_text())
+    assert post["summary"].startswith("Top stories:") and "Markets" not in post["summary"]
+
+
+async def test_normal_day_writes_an_empty_run_summary(offline_settings):
+    out = await produce_episode(offline_settings, date(2026, 11, 23), record=False)
+    assert json.loads((out / "run_summary.json").read_text())["notes"] == []
+    assert (out / "run_summary.txt").read_text() == ""
 
 
 def test_voice_refuses_unapproved_package(offline_settings):

@@ -24,7 +24,9 @@ def _scenes(script: ShowScript) -> list[tuple[str, list[Line]]]:
     scenes: list[tuple[str, list[Line]]] = []
     if script.cold_open:
         scenes.append(("coldopen", script.cold_open))
-    scenes += [("intro", script.intro), ("market", script.market.lines)]
+    scenes.append(("intro", script.intro))
+    if script.market_mode == "open":
+        scenes.append(("market", script.market.lines))
     n = len(script.stories)
     for i, s in enumerate(script.stories, 1):
         scenes.append(("news", s.lines))
@@ -61,8 +63,9 @@ def script_markdown(script: ShowScript, names: dict[str, str], show_name: str, s
         return [f"**{names[ln.speaker]}:** {ln.text}" for ln in lines]
 
     md = [f"# {show_name} — {show_date}", "", "## Cold open", *block(script.cold_open), "",
-          "## Intro", *block(script.intro), "",
-          f"## Markets — {script.market.headline}", *block(script.market.lines), ""]
+          "## Intro", *block(script.intro), ""]
+    if script.market_mode == "open":
+        md += [f"## Markets — {script.market.headline}", *block(script.market.lines), ""]
     for s in script.stories:
         md += [f"## {s.headline} ({s.source})", *block(s.lines), f"<{s.url}>", ""]
     if script.explainer:

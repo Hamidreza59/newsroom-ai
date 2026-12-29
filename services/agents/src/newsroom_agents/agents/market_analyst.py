@@ -56,6 +56,10 @@ class MarketAnalyst(Agent):
         self.log.info("writing market segment")
         return await self.ask(system, user, MarketBrief, lambda: self.fallback(snap))
 
+    @staticmethod
+    def closed() -> MarketBrief:
+        return MarketBrief(headline="Markets closed", lines=[], bullets=[])
+
     def fallback(self, snap: MarketSnapshot) -> MarketBrief:
         idx = snap.indices
         lead = idx[0]

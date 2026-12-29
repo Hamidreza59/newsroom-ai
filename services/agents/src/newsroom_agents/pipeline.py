@@ -25,6 +25,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 from mcp import Client
 from mcp.client.stdio import StdioServerParameters
+from newsroom_core.calendar import market_holiday_name, previous_trading_day
 from newsroom_core.config import Settings
 from newsroom_core.models import (
     CoveredStory,
@@ -33,8 +34,10 @@ from newsroom_core.models import (
     Explainer,
     Line,
     MarketBrief,
+    MarketMode,
     MarketSnapshot,
     NewsItem,
+    NewsSegment,
     Quiz,
     ShowPackage,
     ShowScript,
@@ -53,14 +56,19 @@ from newsroom_agents.estimate import estimate_seconds, script_markdown
 from newsroom_agents.guardrails import GuardrailLog, ScopedTools
 from newsroom_agents.llm import LlmRouter
 from newsroom_agents.observability import Tracer
+from newsroom_agents.summary import write_run_summary
 
 log = logging.getLogger("newsroom_agents.pipeline")
 MAX_REVISIONS = 2
+MAX_REPLACEMENTS = 2
+CLOSED_FINANCE_LIMIT = {"finance": 1}
 EXPLAINER_PHRASES = "Time for A.I. AI in 30 seconds. Now you know."
 
 
 class ShowState(TypedDict, total=False):
     snapshot: MarketSnapshot
+    market_mode: MarketMode
+    holiday: str
     items: list[NewsItem]
     finance_report: DeskReport
     ai_report: DeskReport
@@ -113,6 +121,18 @@ class TooLong(Exception):
     pass
 
 
+def market_status(nr: Newsroom, snap: MarketSnapshot) -> tuple[MarketMode, str]:
+    if holiday := market_holiday_name(nr.show_date):
+        nr.guard.add("input", "market_holiday", "info", "orchestrator", holiday)
+        return "holiday", holiday
+    expected = previous_trading_day(nr.show_date)
+    if date.fromisoformat(snap.as_of) < expected:
+        nr.guard.add("input", "stale_market_data", "warn", "orchestrator",
+                     f"snapshot as of {snap.as_of}, expected {expected.isoformat()} or later")
+        return "stale", ""
+    return "open", ""
+
+
 def server_params(settings: Settings) -> StdioServerParameters:
     return StdioServerParameters(
         command=sys.executable,
@@ -142,31 +162,43 @@ def build_graph(nr: Newsroom):
     async def market(state: ShowState) -> ShowState:
         snap = MarketSnapshot.model_validate(await nr.orchestrator_tools.call("get_market_snapshot"))
         log.info("market snapshot as of %s (sample=%s)", snap.as_of, snap.sample_data)
-        return {"snapshot": snap, "revisions": 0}
+        mode, holiday = market_status(nr, snap)
+        return {"snapshot": snap, "market_mode": mode, "holiday": holiday, "revisions": 0}
+
+    def closed(state: ShowState) -> bool:
+        return state.get("market_mode", "open") != "open"
+
+    def live_snapshot(state: ShowState) -> MarketSnapshot | None:
+        return None if closed(state) else state["snapshot"]
 
     def desk_node(agent: str, key: str):
         async def desk(state: ShowState) -> ShowState:
-            return {key: await getattr(nr, agent).run()}
+            no_price = agent == "finance" and closed(state)
+            return {key: await getattr(nr, agent).run(**({"no_price": True} if no_price else {}))}
         return desk
 
     async def assignment(state: ShowState) -> ShowState:
         reports = [state[k] for k in ("finance_report", "ai_report", "bio_report")]
-        rundown = await nr.assignment.run(reports, nr.settings.stories_per_show, nr.iso_date)
+        rundown = await nr.assignment.run(reports, nr.settings.stories_per_show, nr.iso_date,
+                                          CLOSED_FINANCE_LIMIT if closed(state) else None)
         return {"items": rundown.items, "desks": rundown.desks, "notes": rundown.notes}
 
     async def deep_dive(state: ShowState) -> ShowState:
         reports = [state[k] for k in ("finance_report", "ai_report", "bio_report")]
-        return {"dive": await nr.dive.run(reports, state["items"], state["snapshot"], nr.iso_date)}
+        return {"dive": await nr.dive.run(reports, state["items"], live_snapshot(state), nr.iso_date)}
 
     async def analyst(state: ShowState) -> ShowState:
+        if closed(state):
+            return {"brief": nr.analyst.closed()}
         return {"brief": await nr.analyst.run(state["snapshot"])}
 
     async def writer(state: ShowState) -> ShowState:
         return {"script": await nr.writer.run(state["brief"], state["items"], nr.show_date,
-                                              state.get("notes"))}
+                                              state.get("notes"), state["market_mode"],
+                                              state["holiday"])}
 
     async def hook(state: ShowState) -> ShowState:
-        return {"cold_open": await nr.hook.run(state["script"].stories, state["snapshot"])}
+        return {"cold_open": await nr.hook.run(state["script"].stories, live_snapshot(state))}
 
     async def explainer(state: ShowState) -> ShowState:
         result = await nr.explainer.run(state["script"].stories, nr.iso_date)
@@ -177,7 +209,7 @@ def build_graph(nr: Newsroom):
 
     async def quiz(state: ShowState) -> ShowState:
         q = await nr.quiz.run(state["script"].stories, materials_for(state["items"]),
-                              state["snapshot"], nr.iso_date)
+                              live_snapshot(state), nr.iso_date)
         return {"quiz": q}
 
     def materials(state: ShowState) -> dict[str, str]:
@@ -186,7 +218,8 @@ def build_graph(nr: Newsroom):
 
     def hook_material(state: ShowState) -> str:
         top = state["items"][0]
-        return f"{top.title}. {top.summary} {fact_sheet(state['snapshot'])}"
+        facts = "" if closed(state) else fact_sheet(state["snapshot"])
+        return f"{top.title}. {top.summary} {facts}"
 
     async def editor(state: ShowState) -> ShowState:
         dive = state.get("dive")
@@ -195,7 +228,8 @@ def build_graph(nr: Newsroom):
             "quiz": state.get("quiz"), "deep_dive": dive.segment if dive else None,
             "handoff": state["script"].handoff if dive else []})
         review = nr.editor.review(script, state["snapshot"], materials(state))
-        hook_issues = nr.editor.check_segment(script.cold_open, hook_material(state), state["snapshot"])
+        hook_issues = nr.editor.check_segment(script.cold_open, hook_material(state),
+                                            live_snapshot(state))
         ex_material = f"{state.get('explainer_material', '')} {EXPLAINER_PHRASES}"
         ex_issues = (nr.editor.check_segment(script.explainer.lines, ex_material)
                      if script.explainer else [])
@@ -222,7 +256,7 @@ def build_graph(nr: Newsroom):
         log.info("revision round %d", n)
         nr.tracer.count("revisions")
         market = script.market
-        if review["market"]:
+        if review["market"] and not closed(state):
             market = await nr.analyst.run(state["snapshot"], feedback="\n".join(review["market"]))
         stories = []
         for i, (item, seg) in enumerate(zip(state["items"], script.stories, strict=True)):
@@ -232,35 +266,81 @@ def build_graph(nr: Newsroom):
         return {"script": script.model_copy(update={"market": market, "stories": stories}),
                 "revisions": n}
 
+    async def swap(state: ShowState, failed: NewsItem, index: int, items: list[NewsItem],
+                   desks: dict[str, DeskName], exclude: set[str],
+                   ) -> tuple[NewsItem, DeskName, NewsSegment] | None:
+        """One replacement for a story that kept failing the editor, or None to use fallback copy."""
+        router = nr.router
+        if router.open or router.calls >= router.budget:
+            return None
+        reports = [state[k] for k in ("finance_report", "ai_report", "bio_report")]
+        found = await nr.assignment.replacement(
+            reports, desks, items, failed, exclude, nr.iso_date,
+            CLOSED_FINANCE_LIMIT if closed(state) else None)
+        if not found:
+            return None
+        cand, desk = found
+        exclude.add(cand.id)
+        note = {i.id: s.why_it_matters for r in reports for s in r.stories
+                for i in r.pool if i.id == s.item_id}.get(cand.id, "")
+        seg = await nr.writer.write_replacement(cand, index, note)
+        if seg is None or nr.editor.check_replacement(seg, f"{cand.title}. {cand.summary} {note}"):
+            return None
+        return cand, desk, seg
+
     async def finalize(state: ShowState) -> ShowState:
         review, script, snap = state["review"], state["script"], state["snapshot"]
-        if review["market"]:
-            nr.guard.add("output", "market_fallback", "block", "editor", "; ".join(review["market"]))
+        mode, holiday = state.get("market_mode", "open"), state.get("holiday", "")
+        if review["market"] and mode == "open":
+            nr.guard.add("output", "market_fallback", "warn", "editor", "; ".join(review["market"]))
             script = script.model_copy(update={"market": nr.analyst.fallback(snap)})
+        items = list(state["items"])
+        desks = dict(state.get("desks", {}))
+        dive = state.get("dive")
+        exclude = {i.id for i in items} | ({dive.segment.story_id} if dive else set())
         stories = []
+        swapped: dict[str, NewsItem] = {}
         blocked = 0
         for i, (item, seg) in enumerate(zip(state["items"], script.stories, strict=True)):
-            if seg.story_id in review["political"] and len(script.stories) - blocked > 1:
-                nr.guard.add("output", "political_story_blocked", "warn", "editor", seg.headline)
-                blocked += 1
-                continue
+            if seg.story_id in review["political"]:
+                if len(script.stories) - blocked > 1:
+                    nr.guard.add("output", "political_story_blocked", "warn", "editor", seg.headline)
+                    blocked += 1
+                    continue
+                nr.guard.add("output", "political_story_kept", "block", "editor", seg.headline)
             if any(x.startswith("remove") for x in review["stories"].get(seg.story_id, [])):
-                nr.guard.add("output", "story_fallback", "block", "editor", seg.headline)
-                seg = nr.writer.segment(item, nr.writer.fallback_story(item, i))
+                result = (await swap(state, item, i, items, desks, exclude)
+                          if len(swapped) < MAX_REPLACEMENTS else None)
+                if result:
+                    cand, desk, new = result
+                    nr.guard.add("output", "story_replaced", "info", "editor",
+                                 f"{seg.headline} -> {new.headline} ({desk} desk)")
+                    nr.tracer.count("story_replacements")
+                    swapped[item.id] = cand
+                    items[items.index(item)] = cand
+                    desks[cand.id] = desk
+                    seg = new
+                else:
+                    nr.guard.add("output", "story_fallback", "warn", "editor", seg.headline)
+                    seg = nr.writer.segment(item, nr.writer.fallback_story(item, i))
             stories.append(seg)
         update: dict[str, Any] = {"stories": stories}
-        if blocked:
-            bookends = await nr.writer.write_bookends(script.market, stories, nr.show_date)
+        top_two = {s.story_id for s in script.stories[:2]}
+        if blocked or swapped.keys() & top_two:
+            bookends = await nr.writer.bookends(script.market, stories, nr.show_date, mode, holiday)
             update.update(intro=bookends.intro, outro=bookends.outro)
-        if review["hook"]:
-            nr.guard.add("output", "hook_fallback", "warn", "editor", "; ".join(review["hook"]))
-            update["cold_open"] = nr.hook.fallback(stories[0], snap)
+        live = None if mode != "open" else snap
+        if review["hook"] or script.stories[0].story_id in swapped:
+            if review["hook"]:
+                nr.guard.add("output", "hook_fallback", "warn", "editor", "; ".join(review["hook"]))
+            update["cold_open"] = nr.hook.fallback(stories[0], live)
+        if script.quiz and script.quiz.story_id in swapped:
+            update["quiz"] = await nr.quiz.refresh(script.quiz, stories, materials_for(items), live)
         if review["explainer"]:
             nr.guard.add("output", "explainer_dropped", "warn", "editor", "; ".join(review["explainer"]))
             update["explainer"] = None
         if review["dive"]:
             nr.guard.add("output", "deep_dive_fallback", "warn", "editor", "; ".join(review["dive"]))
-            dive = state["dive"]
             if any(x.startswith("political") for x in review["dive"]):
                 nr.guard.add("output", "political_story_blocked", "warn", "editor", dive.segment.title)
             if nr.editor.check_dive(dive.fallback, dive.material):
@@ -268,7 +348,10 @@ def build_graph(nr: Newsroom):
             else:
                 update["deep_dive"] = dive.fallback
         script = nr.editor.redact(script.model_copy(update=update), nr.guard)
-        return {"script": nr.editor.enforce(script)}
+        out: ShowState = {"script": nr.editor.enforce(script)}
+        if swapped:
+            out.update(items=items, desks=desks)
+        return out
 
     async def package(state: ShowState) -> ShowState:
         script, snap = state["script"], state["snapshot"]
@@ -296,7 +379,8 @@ def build_graph(nr: Newsroom):
                  dropped.desk)
         script = script.model_copy(update={"stories": [
             x for i, x in enumerate(script.stories) if i != at]})
-        bookends = await nr.writer.write_bookends(script.market, script.stories, nr.show_date)
+        bookends = await nr.writer.bookends(script.market, script.stories, nr.show_date,
+                                            script.market_mode, script.holiday)
         return script.model_copy(update={"intro": bookends.intro, "outro": bookends.outro})
 
     async def shorten(script: ShowScript, seconds: float) -> ShowScript:
@@ -452,6 +536,8 @@ async def produce_episode(settings: Settings, show_date: date, record: bool = Tr
 
 def write_reports(nr: Newsroom, result: ShowState) -> None:
     nr.guard.write(nr.out_dir / "guardrails.json")
+    script = result["script"]
+    write_run_summary(nr.guard, nr.out_dir, nr.iso_date, script.market_mode, script.holiday)
     nr.tracer.write(nr.out_dir)
     report = {
         "date": nr.iso_date,

@@ -8,6 +8,7 @@ from pathlib import Path
 
 import numpy as np
 import soundfile as sf
+from newsroom_core.calendar import closed_line
 from newsroom_core.config import DISCLAIMER, Settings
 from newsroom_core.models import (
     Anchor,
@@ -133,9 +134,10 @@ class Producer:
                                category=top.category if top else None))
         specs += [
             scene("intro", script.intro, headline=self.settings.show_name),
-            scene("market", script.market.lines, headline=script.market.headline,
-                  bullets=script.market.bullets),
         ]
+        if script.market_mode == "open":
+            specs.append(scene("market", script.market.lines, headline=script.market.headline,
+                               bullets=script.market.bullets))
         for i, s in enumerate(script.stories, 1):
             specs.append(scene("news", s.lines, headline=s.headline, bullets=s.points,
                                source=s.source, category=s.category, follow_up=s.follow_up,
@@ -240,6 +242,7 @@ class Producer:
         self._audio = np.concatenate(audio)
         total_frames = scenes[-1].start_frame + scenes[-1].duration_in_frames
         silent = self.tts.name == "silent"
+        closed = script.market_mode != "open"
 
         return Episode(
             date=show_date.isoformat(),
@@ -249,12 +252,14 @@ class Producer:
             audio_file=None if silent else "narration.wav",
             market=EpMarket(
                 as_of=snap.as_of,
-                indices=[_ep_quote(q, with_series=True) for q in snap.indices],
-                gainers=[_ep_quote(q) for q in snap.gainers()],
-                losers=[_ep_quote(q) for q in snap.losers()],
+                indices=[] if closed else [_ep_quote(q, with_series=True) for q in snap.indices],
+                gainers=[] if closed else [_ep_quote(q) for q in snap.gainers()],
+                losers=[] if closed else [_ep_quote(q) for q in snap.losers()],
                 sample_data=snap.sample_data,
             ),
-            ticker=[_ep_quote(q) for q in snap.indices + snap.watchlist],
+            market_closed=closed,
+            holiday=script.holiday,
+            ticker=[] if closed else [_ep_quote(q) for q in snap.indices + snap.watchlist],
             scenes=scenes,
             captions=captions,
             youtube=self.youtube_meta(script, snap, scenes, show_date),
@@ -289,7 +294,9 @@ class Producer:
         fps = self.settings.fps
         show = self.settings.show_name
         top = script.stories[0].headline if script.stories else "AI news"
-        title = f"{script.market.headline} · {top} | {show} {show_date.strftime('%b %-d')}"
+        closed = script.market_mode != "open"
+        title = (f"{top} | {show} {show_date.strftime('%b %-d')}" if closed else
+                 f"{script.market.headline} · {top} | {show} {show_date.strftime('%b %-d')}")
         if len(title) > 100:
             title = f"{top} | {show} {show_date.strftime('%b %-d, %Y')}"[:100]
 
@@ -310,21 +317,29 @@ class Producer:
             d = script.deep_dive
             entries.append((f"Deep Dive: {d.title}", d.source, d.url))
         sources = "\n".join(f"• {h} ({src}): {url}" for h, src, url in entries)
+        if closed:
+            briefing = "the biggest AI, tech and biotech stories"
+            market_note = closed_line(script.market_mode, script.holiday)
+        else:
+            briefing = "the stock market and the biggest AI, tech and biotech stories"
+            market_note = f"Market data reflects the {snap.as_of} session close."
         description = (
-            f"{show}: your daily briefing on the stock market and the biggest AI, tech and "
-            f"biotech stories, for {show_date.strftime('%A, %B %-d, %Y')}, with {a} and {b}, "
+            f"{show}: your daily briefing on {briefing}, "
+            f"for {show_date.strftime('%A, %B %-d, %Y')}, with {a} and {b}, "
             f"plus a deep dive with {c}.\n\n"
             f"Chapters\n" + "\n".join(chapters) + "\n\n"
             f"Sources\n{sources}\n\n"
-            f"Market data reflects the {snap.as_of} session close.\n"
+            f"{market_note}\n"
             f"{DISCLAIMER}\n"
             f"{a}, {b} and {c} are AI-generated characters. Script, voices and animation are produced "
             "with AI tools and automated fact checks.\n\n"
-            "#AI #StockMarket #TechNews"
+            + ("#AI #Biotech #TechNews" if closed else "#AI #StockMarket #TechNews")
         )
-        tags = ["AI news", "stock market today", "tech news", "Nasdaq", "S&P 500",
-                "artificial intelligence", "daily market update", show]
-        tags += [q.name for q in snap.gainers(2) + snap.losers(1)]
+        tags = ["AI news", "tech news", "biotech news", "artificial intelligence", show]
+        if not closed:
+            tags = ["AI news", "stock market today", "tech news", "Nasdaq", "S&P 500",
+                    "artificial intelligence", "daily market update", show]
+            tags += [q.name for q in snap.gainers(2) + snap.losers(1)]
         return YouTubeMeta(title=title, description=description, tags=list(dict.fromkeys(tags)))
 
     def write(self, episode: Episode, out_dir: Path) -> None:

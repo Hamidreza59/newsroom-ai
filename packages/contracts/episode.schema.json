@@ -371,8 +371,16 @@
       "default": 1080,
       "type": "integer"
     },
+    "holiday": {
+      "default": "",
+      "type": "string"
+    },
     "market": {
       "$ref": "#/$defs/EpMarket"
+    },
+    "marketClosed": {
+      "default": false,
+      "type": "boolean"
     },
     "mouths": {
       "additionalProperties": {
@@ -433,7 +441,9 @@
     "disclaimer",
     "anchors",
     "mouths",
-    "short"
+    "short",
+    "marketClosed",
+    "holiday"
   ],
   "title": "Episode",
   "type": "object"

@@ -9,6 +9,7 @@ export const Thumbnail: React.FC<Episode> = (episode) => {
   const { gainers, losers, indices } = episode.market;
   const movers = [...gainers, ...losers].sort((a, b) => Math.abs(b.changePct) - Math.abs(a.changePct));
   const big = movers[0] && Math.abs(movers[0].changePct) >= 3 ? movers[0] : indices[0];
+  const closed = episode.marketClosed;
   const story = episode.scenes.find((s) => s.type === "news");
   const tone = moveColor(big?.changePct ?? 0);
 
@@ -22,7 +23,13 @@ export const Thumbnail: React.FC<Episode> = (episode) => {
       }}
     >
       <Logo name={episode.showName} size={34} />
-      {big && (
+      {closed && (
+        <div style={{ marginTop: 36, fontFamily: display, fontWeight: 700, lineHeight: 0.95, position: "relative", zIndex: 2 }}>
+          <div style={{ fontSize: 88, color: color.text }}>TODAY IN</div>
+          <div style={{ fontSize: 132, color: color.ai, textShadow: `0 0 40px ${color.ai}88` }}>AI + BIO</div>
+        </div>
+      )}
+      {!closed && big && (
         <div style={{ marginTop: 36, fontFamily: display, fontWeight: 700, lineHeight: 0.95, position: "relative", zIndex: 2 }}>
           <div style={{ fontSize: 88, color: color.text }}>{big.name.toUpperCase()}</div>
           <div style={{ fontSize: 132, color: tone, textShadow: `0 0 40px ${tone}88` }}>

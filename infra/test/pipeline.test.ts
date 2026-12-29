@@ -240,7 +240,7 @@ describe("NewsroomPipelineStack", () => {
       expect(onDemand.Parameters.CapacityProviderStrategy).toEqual([{ CapacityProvider: "FARGATE", Weight: 1 }]);
       expect(spot.Catch[0].Next).toBe(`RunOnDemand-${name}`);
       expect(onDemand.Catch[0].Next).toBe(`FailedAt-${name}`);
-      const following = i + 1 < order.length ? `RunSpot-${order[i + 1]}` : "NotifySuccess";
+      const following = i + 1 < order.length ? `RunSpot-${order[i + 1]}` : "ReadRunSummary";
       expect(spot.Next).toBe(following);
       expect(onDemand.Next).toBe(following);
       expect(spot.Resource).toContain("ecs:runTask.sync");
@@ -249,11 +249,24 @@ describe("NewsroomPipelineStack", () => {
     expect(states.HasDate.Default).toBe("SetDate");
   });
 
+  it("reads the run summary from S3 and still notifies when it is missing", () => {
+    const states = stateMachine(template).States as Json;
+    const read = states.ReadRunSummary;
+    expect(read.Resource).toContain("aws-sdk:s3:getObject");
+    expect(JSON.stringify(read.Parameters)).toContain("episodes/{}/run_summary.txt");
+    expect(read.Next).toBe("NotifySuccess");
+    expect(read.Catch[0].Next).toBe("NoRunSummary");
+    expect(states.NoRunSummary.Next).toBe("NotifySuccess");
+    expect(JSON.stringify(states.NotifySuccess.Parameters)).toContain("$.summary.Body");
+    const grants = JSON.stringify(template.findResources("AWS::IAM::Policy"));
+    expect(grants).toContain("s3:GetObject");
+  });
+
   it("skips the youtube step in demo mode", () => {
     const demo = build({ pipelineMode: "demo" });
     const states = stateMachine(demo).States as Json;
     expect(states["RunSpot-youtube"]).toBeUndefined();
-    expect(states["RunSpot-publisher"].Next).toBe("NotifySuccess");
+    expect(states["RunSpot-publisher"].Next).toBe("ReadRunSummary");
     const agents = tasksByService(demo).agents.def.Properties.ContainerDefinitions[0].Command as string[];
     expect(agents).toEqual(expect.arrayContaining(["--llm", "mock", "--offline"]));
     expect(Object.keys(tasksByService(demo))).not.toContain("youtube");

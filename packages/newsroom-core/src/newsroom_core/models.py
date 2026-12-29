@@ -69,6 +69,7 @@ class CoveredStory(BaseModel):
 
 
 Speaker = Literal["a", "b", "c"]
+MarketMode = Literal["open", "holiday", "stale"]
 DeskName = Literal["finance", "ai", "bio"]
 
 
@@ -208,6 +209,7 @@ class QuizDraft(BaseModel):
 
 
 class Quiz(BaseModel):
+    story_id: str = ""
     question: str
     options: list[str]
     answer_index: int
@@ -236,6 +238,8 @@ class ShowScript(BaseModel):
     quiz: Quiz | None = None
     handoff: list[Line] = Field(default_factory=list)
     deep_dive: DeepDiveSegment | None = None
+    market_mode: MarketMode = "open"
+    holiday: str = ""
 
     def word_count(self) -> int:
         parts = [spoken(self.intro), self.market.narration, spoken(self.outro),
@@ -376,3 +380,5 @@ class Episode(_Camel):
     anchors: list[Anchor]
     mouths: dict[str, list[float]] = Field(default_factory=dict)
     short: ShortSpec | None = None
+    market_closed: bool = False
+    holiday: str = ""

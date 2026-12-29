@@ -150,15 +150,36 @@ export class NewsroomPipelineStack extends cdk.Stack {
       subject: "Newsroom episode published",
       message: sfn.TaskInput.fromText(
         sfn.JsonPath.format(
-          "Newsroom pipeline succeeded for {}.\nExecution: {}",
+          "Newsroom pipeline succeeded for {}.\n{}Execution: {}",
           sfn.JsonPath.stringAt("$.date"),
+          sfn.JsonPath.stringAt("$.summary.Body"),
           sfn.JsonPath.format(this.executionLink("{}"), sfn.JsonPath.stringAt("$$.Execution.Id")),
         ),
       ),
       resultPath: sfn.JsonPath.DISCARD,
     });
 
-    let next: sfn.IChainable = notifySuccess;
+    const readSummary = new tasks.CallAwsService(this, "ReadRunSummary", {
+      service: "s3",
+      action: "getObject",
+      parameters: {
+        Bucket: props.bucket.bucketName,
+        Key: sfn.JsonPath.format("episodes/{}/run_summary.txt", sfn.JsonPath.stringAt("$.date")),
+      },
+      iamResources: [props.bucket.arnForObjects("episodes/*")],
+      iamAction: "s3:GetObject",
+      resultSelector: { "Body.$": "$.Body" },
+      resultPath: "$.summary",
+    });
+    const noSummary = new sfn.Pass(this, "NoRunSummary", {
+      result: sfn.Result.fromObject({ Body: "" }),
+      resultPath: "$.summary",
+    });
+    readSummary.addCatch(noSummary, { errors: ["States.ALL"], resultPath: sfn.JsonPath.DISCARD });
+    readSummary.next(notifySuccess);
+    noSummary.next(notifySuccess);
+
+    let next: sfn.IChainable = readSummary;
     for (const spec of [...specs].reverse()) {
       const { spot, onDemand } = this.buildStep(spec, props, cluster, securityGroup);
       const failedAt = new sfn.Pass(this, `FailedAt-${spec.service}`, {

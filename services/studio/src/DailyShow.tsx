@@ -5,7 +5,7 @@ import { AnalysisStudio, AnalystTag } from "./components/AnalysisStudio";
 import { Header } from "./components/Chrome";
 import { LowerThird } from "./components/LowerThird";
 import { NewsroomSet, useCamera, WORLD } from "./components/Newsroom";
-import { Ticker } from "./components/Ticker";
+import { ClosedBar, Ticker } from "./components/Ticker";
 import { Voice } from "./components/Voice";
 import { HandoffScene } from "./scenes/HandoffScene";
 import { IntroScene } from "./scenes/IntroScene";
@@ -124,7 +124,9 @@ export const DailyShow: React.FC<Episode> = (episode) => {
       <div style={{ opacity: camera.shot === "tv" && !inDive ? 0 : 1 }}>
         <Header showName={episode.showName} date={episode.date} label={sceneLabel(current)} />
       </div>
-      <Ticker quotes={episode.ticker} asOf={episode.market.asOf} sample={episode.market.sampleData} />
+      {episode.marketClosed
+        ? <ClosedBar holiday={episode.holiday} />
+        : <Ticker quotes={episode.ticker} asOf={episode.market.asOf} sample={episode.market.sampleData} />}
       {open && frame < openEnd && <ShowOpen episode={episode} />}
       {open && <StudioWipe at={openEnd} label="" tone={color.gold} />}
       {dive && <StudioWipe at={dive.startFrame} label={`Deep Dive with ${host}`} tone={AMBER} />}

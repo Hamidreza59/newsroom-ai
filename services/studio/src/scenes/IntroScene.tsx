@@ -10,9 +10,9 @@ export const IntroScene: React.FC<{ episode: Episode }> = ({ episode }) => {
   const { fps } = useVideoConfig();
   const pop = spring({ frame: frame - 4, fps, config: { damping: 12, mass: 0.8 } });
   const market = episode.scenes.find((s) => s.type === "market");
-  const stories = episode.scenes.filter((s) => s.type === "news").slice(0, 3);
+  const stories = episode.scenes.filter((s) => s.type === "news").slice(0, market ? 3 : 4);
   const rundown = [
-    { label: "Markets", text: market?.headline ?? "", tone: color.gold },
+    ...(market ? [{ label: "Markets", text: market.headline, tone: color.gold }] : []),
     ...stories.map((s) => ({ label: s.category ?? "Tech", text: s.headline, tone: categoryColor(s.category) })),
   ];
 
@@ -25,7 +25,7 @@ export const IntroScene: React.FC<{ episode: Episode }> = ({ episode }) => {
         <div style={{ marginTop: 26, display: "flex", gap: 18, alignItems: "center", opacity: reveal(frame, 18) }}>
           <Pill text="Daily briefing" fg={color.gold} />
           <div style={{ color: color.muted, fontFamily: body, fontSize: 30 }}>
-            Markets · AI · Tech — {fmtDate(episode.date, { weekday: "long", month: "long", day: "numeric" })}
+            {episode.marketClosed ? "AI · Biotech · Tech" : "Markets · AI · Tech"} — {fmtDate(episode.date, { weekday: "long", month: "long", day: "numeric" })}
           </div>
         </div>
         <div style={{ marginTop: 54, fontFamily: display, fontSize: 36, color: color.text, fontWeight: 600,

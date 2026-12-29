@@ -1162,5 +1162,7 @@
       }
     ],
     "durationInFrames": 755
-  }
+  },
+  "marketClosed": false,
+  "holiday": ""
 }

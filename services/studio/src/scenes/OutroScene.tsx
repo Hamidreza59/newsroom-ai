@@ -45,7 +45,7 @@ export const OutroScene: React.FC<{ episode: Episode }> = ({ episode }) => {
         <div style={{ position: "absolute", bottom: 44, left: 80, right: 80, textAlign: "center",
                       fontFamily: body, fontSize: 22, color: color.muted, lineHeight: 1.4, opacity: reveal(frame, 24) }}>
           {episode.disclaimer}
-          {episode.market.sampleData ? " Market figures shown are sample data." : ""}
+          {episode.market.sampleData && !episode.marketClosed ? " Market figures shown are sample data." : ""}
         </div>
       </Panel>
     </SceneFrame>

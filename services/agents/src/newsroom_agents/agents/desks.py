@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import ClassVar
 
 from newsroom_core.models import DeskName, DeskPicks, DeskReport, DeskStory, NewsItem
@@ -19,6 +20,10 @@ from newsroom_agents.guardrails import (
     sanitize_untrusted,
 )
 
+PRICE_NEWS_RE = re.compile(
+    r"\b(stocks?|shares|s&p|nasdaq|dow|wall street|rall(?:y|ies|ied)|sell-?off|futures|"
+    r"indices|index|yields?|bull(?:ish)?|bear(?:ish)?|closing bell|premarket|pre-market|"
+    r"price targets?|market (?:close|open|wrap))\b", re.IGNORECASE)
 POOL_SIZE = 12
 MAX_PICKS = 3
 
@@ -56,10 +61,13 @@ class Desk(Agent):
     desk: ClassVar[DeskName]
     beat: ClassVar[str] = ""
 
-    async def run(self, hours: int = 36) -> DeskReport:
+    async def run(self, hours: int = 36, no_price: bool = False) -> DeskReport:
         raw = await self.tools.call("get_desk_news", desk=self.desk, hours=hours, limit=15)
         screened = (screen(NewsItem.model_validate(r), self.guard, self.role) for r in raw)
-        pool = dedupe([c for c in screened if c])[:POOL_SIZE]
+        pool = dedupe([c for c in screened if c])
+        if no_price:
+            pool = [i for i in pool if not PRICE_NEWS_RE.search(f"{i.title} {i.summary}")]
+        pool = pool[:POOL_SIZE]
         self.log.info("%s desk: %d candidate stories", self.desk, len(pool))
         if not pool:
             return DeskReport(desk=self.desk, stories=[], pool=[])
@@ -75,6 +83,8 @@ class Desk(Agent):
             "why_it_matters in at most two short sentences using only facts from the listing. "
             "Skip political stories (elections, campaigns, donations, politicians' conduct or "
             "statements, lobbying); neutral regulatory facts that move markets are fine. "
+            + ("U.S. markets are closed today: skip stories about price moves, rallies, "
+               "sell-offs or index levels. " if no_price else "")
             + UNTRUSTED_NOTICE)
         picks = await self.ask(system, f"Candidate stories:\n{listing}", DeskPicks,
                                lambda: self.fallback(pool))

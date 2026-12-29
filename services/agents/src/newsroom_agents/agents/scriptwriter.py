@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Callable
 from datetime import date
 
+from newsroom_core.calendar import closed_line
 from newsroom_core.models import (
     BookendCopy,
     Line,
@@ -33,6 +35,10 @@ def lead_for(index: int) -> str:
     return "a" if index % 2 == 0 else "b"
 
 
+class NoLlmCopy(Exception):
+    pass
+
+
 class Scriptwriter(Agent):
     role = "scriptwriter"
 
@@ -40,6 +46,19 @@ class Scriptwriter(Agent):
                           note: str = "") -> NewsSegment:
         return (await self._write_batch([item], index, {item.id: note} if note else {},
                                         feedback))[0]
+
+    async def write_replacement(self, item: NewsItem, index: int, note: str = "",
+                                ) -> NewsSegment | None:
+        """One LLM-written story; None when the model could not produce it (no fallback copy)."""
+        def unavailable() -> StoryBatch:
+            raise NoLlmCopy
+
+        try:
+            [seg] = await self._write_batch([item], index, {item.id: note} if note else {},
+                                            fallback=unavailable, strict=True)
+        except NoLlmCopy:
+            return None
+        return seg
 
     async def write_stories(self, items: list[NewsItem], notes: dict[str, str] | None = None,
                             ) -> list[NewsSegment]:
@@ -52,7 +71,8 @@ class Scriptwriter(Agent):
         return out
 
     async def _write_batch(self, items: list[NewsItem], first: int, notes: dict[str, str],
-                           feedback: str = "") -> list[NewsSegment]:
+                           feedback: str = "", fallback: Callable[[], StoryBatch] | None = None,
+                           strict: bool = False) -> list[NewsSegment]:
         guide = await self.style("story length attribution follow-up on-screen text", k=3)
         system = (
             f"You write news copy for '{self.show_name}'.\n{self.cast()}\n"
@@ -82,13 +102,15 @@ class Scriptwriter(Agent):
         user = "\n\n".join(blocks)
         if feedback:
             user += f"\n\nThe editor rejected your previous draft. Fix these issues:\n{feedback}"
-        batch = await self.ask(system, user, StoryBatch, lambda: StoryBatch(stories=[
+        batch = await self.ask(system, user, StoryBatch, fallback or (lambda: StoryBatch(stories=[
             StoryBatchItem(story_id=i.id, **self.fallback_story(i, first + n).model_dump())
-            for n, i in enumerate(items)]))
+            for n, i in enumerate(items)])))
         by_id = {c.story_id: c for c in batch.stories}
         segments = []
         for n, item in enumerate(items):
             copy = by_id.get(item.id)
+            if copy is None and strict:
+                raise NoLlmCopy
             if copy is None:
                 self.guard.add("output", "story_missing_from_batch", "warn", self.role, item.title)
                 segments.append(self.segment(item, self.fallback_story(item, first + n)))
@@ -104,13 +126,13 @@ class Scriptwriter(Agent):
             source=item.source, url=item.url, category=item.category, follow_up=item.follow_up,
         )
 
-    async def write_bookends(self, market: MarketBrief, stories: list[NewsSegment],
+    async def write_bookends(self, market: MarketBrief | None, stories: list[NewsSegment],
                              show_date: date) -> BookendCopy:
         guide = await self.style("voice tone sign-off subscribe", k=2)
         a, b = self.anchors["a"], self.anchors["b"]
         system = (
-            f"You write the opening and closing of '{self.show_name}', a daily show about markets "
-            f"and AI/tech news.\n{self.cast()}\nStyle rules:\n{guide}\n"
+            f"You write the opening and closing of '{self.show_name}', a daily show about "
+            f"{'markets and ' if market else ''}AI/tech news.\n{self.cast()}\nStyle rules:\n{guide}\n"
             f"Intro: 2 lines, 20 to 35 words in total. {a} greets viewers, names the show "
             f"and the date and gives their name; {b} gives their name and teases the top two "
             "items. Outro: 2 lines, 12 to 20 words in total, a friendly sign-off from both "
@@ -118,8 +140,9 @@ class Scriptwriter(Agent):
         )
         rundown = "\n".join(f"- {s.headline}" for s in stories)
         user = (
-            f"Date: {show_date.strftime('%A, %B %-d')}\nMarket headline: {market.headline}\n"
-            f"Stories:\n{rundown}"
+            f"Date: {show_date.strftime('%A, %B %-d')}\n"
+            + (f"Market headline: {market.headline}\n" if market else "")
+            + f"Stories:\n{rundown}"
         )
         return await self.ask(
             system, user, BookendCopy, lambda: self.fallback_bookends(market, stories, show_date)
@@ -130,12 +153,23 @@ class Scriptwriter(Agent):
         lead = "a" if show_date.toordinal() % 2 == 0 else "b"
         return [Line(speaker=lead, text=f"Now let's see what {self.anchors['c']} has for us today.")]
 
+    async def bookends(self, market: MarketBrief, stories: list[NewsSegment], show_date: date,
+                       mode: str = "open", holiday: str = "") -> BookendCopy:
+        if mode == "open":
+            return await self.write_bookends(market, stories, show_date)
+        copy = await self.write_bookends(None, stories, show_date)
+        intro = list(copy.intro)
+        intro.insert(min(1, len(intro)), Line(speaker="a", text=closed_line(mode, holiday)))
+        return copy.model_copy(update={"intro": intro})
+
     async def run(self, market: MarketBrief, items: list[NewsItem], show_date: date,
-                  notes: dict[str, str] | None = None) -> ShowScript:
+                  notes: dict[str, str] | None = None, mode: str = "open",
+                  holiday: str = "") -> ShowScript:
         stories = await self.write_stories(items, notes)
-        bookends = await self.write_bookends(market, stories, show_date)
+        bookends = await self.bookends(market, stories, show_date, mode, holiday)
         return ShowScript(intro=bookends.intro, market=market, stories=stories,
-                          outro=bookends.outro, handoff=self.handoff(show_date))
+                          outro=bookends.outro, handoff=self.handoff(show_date),
+                          market_mode=mode, holiday=holiday)
 
     def fallback_story(self, item: NewsItem, index: int) -> StoryCopy:
         lead = lead_for(index)
@@ -150,15 +184,16 @@ class Scriptwriter(Agent):
             points.append(f"Source: {item.source}" if len(points) == 1 else item.category + " news")
         return StoryCopy(headline=item.title, points=points[:3], lines=lines)
 
-    def fallback_bookends(self, market: MarketBrief, stories: list[NewsSegment],
+    def fallback_bookends(self, market: MarketBrief | None, stories: list[NewsSegment],
                           show_date: date) -> BookendCopy:
         a, b = self.anchors["a"], self.anchors["b"]
         top = stories[0].headline if stories else "the latest in AI"
+        today = f"{market.headline}, and {top}" if market else top
         return BookendCopy(
             intro=[
                 Line(speaker="a", text=f"Hello and welcome to {self.show_name} for "
                                        f"{show_date.strftime('%A, %B %-d')}. I'm {a}."),
-                Line(speaker="b", text=f"And I'm {b}. Today: {market.headline}, and {top}."),
+                Line(speaker="b", text=f"And I'm {b}. Today: {today}."),
             ],
             outro=[
                 Line(speaker="a", text=f"That's {self.show_name} for today."),

@@ -192,6 +192,14 @@ class Editor:
         log.info("review: %s", review.summary())
         return review
 
+    def check_replacement(self, seg: NewsSegment, material: str) -> list[str]:
+        """A swapped-in story must clear the hard checks, the same bar a first draft needs."""
+        issues = [i for i in check_story(seg, material, self.extra_known) if i.startswith("remove")]
+        if self.exclude_politics and (word := political_hit(
+                f"{seg.headline} {' '.join(seg.points)} {seg.narration}")):
+            issues.append(f"political content: '{word}'")
+        return issues
+
     def check_segment(self, lines: list[Line], material: str,
                       snap: MarketSnapshot | None = None) -> list[str]:
         """Checks for the cold open and explainer: language, grounding and, if given, numbers."""

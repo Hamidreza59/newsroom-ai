@@ -14,7 +14,9 @@ export interface Episode {
   durationInFrames: number;
   fps: number;
   height: number;
+  holiday: string;
   market: EpMarket;
+  marketClosed: boolean;
   mouths: {
     [k: string]: number[];
   };

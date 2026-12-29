@@ -50,3 +50,16 @@ export const Ticker: React.FC<{ quotes: Quote[]; asOf: string; sample: boolean }
     </div>
   );
 };
+
+export const ClosedBar: React.FC<{ holiday: string }> = ({ holiday }) => (
+  <div
+    style={{
+      position: "absolute", left: 0, bottom: 0, width: layout.width, height: layout.tickerH,
+      background: "#040714", borderTop: `2px solid ${color.gold}`, display: "flex",
+      alignItems: "center", paddingLeft: 40, fontFamily: body, fontSize: 24, fontWeight: 700,
+      letterSpacing: 2, color: color.muted, textTransform: "uppercase",
+    }}
+  >
+    {holiday ? `U.S. markets closed · ${holiday}` : "Market data unavailable today"}
+  </div>
+);
